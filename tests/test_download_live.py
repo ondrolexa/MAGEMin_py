@@ -34,10 +34,10 @@ def test_install_prebuilt_latest_release(tmp_path):  # noqa: ANN001, ANN201
     assert isinstance(_lib._load(lib_path), ctypes.CDLL)
 
 
-def test_prebuilt_release_without_c_api_is_rejected(tmp_path):  # noqa: ANN001, ANN201
-    """2.0.7 predates the C API, so it is refused before anything is downloaded."""
-    with pytest.raises(MAGEMinDownloadError, match=">= 2.0.8"):
-        _download.install("2.0.7", dest=tmp_path / "bin")
+def test_prebuilt_release_below_minimum_is_rejected(tmp_path):  # noqa: ANN001, ANN201
+    """2.0.8 predates the phase struct layout mirrored here, so it is refused before download."""
+    with pytest.raises(MAGEMinDownloadError, match=">= 2.0.9"):
+        _download.install("2.0.8", dest=tmp_path / "bin")
 
 
 def test_install_from_source_main_branch(tmp_path):  # noqa: ANN001, ANN201

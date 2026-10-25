@@ -84,12 +84,13 @@ class SolutionPhase:
         g: Gibbs energy of the phase.
         delta_g: Gibbs energy relative to the stable assemblage (driving
             force / undersaturation).
-        v: Molar volume.
-        alpha: Thermal expansivity.
-        beta: Compressibility.
-        cp: Heat capacity.
-        entropy: Entropy.
-        enthalpy: Enthalpy.
+        v: Volume per mol of the phase's oxides, in cm3/mol.
+        v_fu: Volume per mol of formula unit, in cm3/mol.
+        alpha: Thermal expansivity, in 1/K.
+        beta: Isothermal compressibility, in 1/GPa.
+        cp: Heat capacity per mol of the phase's oxides, in kJ/K/mol.
+        entropy: Entropy per mol of the phase's oxides, in kJ/K/mol.
+        enthalpy: Enthalpy per mol of the phase's oxides, in kJ/mol.
         rho: Density, in kg/m3.
         bulk_mod: Bulk modulus.
         shear_mod: Shear modulus.
@@ -134,6 +135,7 @@ class SolutionPhase:
     g: float
     delta_g: float
     v: float
+    v_fu: float
     alpha: float
     beta: float
     cp: float
@@ -178,6 +180,7 @@ class SolutionPhase:
             g=c.G,
             delta_g=c.deltaG,
             v=c.V,
+            v_fu=c.V_fu,
             alpha=c.alpha,
             beta=c.beta,
             cp=c.cp,
@@ -289,12 +292,13 @@ class PurePhase:
             `EquilibriumResult.ph_frac`/`ph_frac_wt`/`ph_frac_vol` instead.
         g: Gibbs energy of the phase.
         delta_g: Gibbs energy relative to the stable assemblage.
-        v: Molar volume.
-        alpha: Thermal expansivity.
-        beta: Compressibility.
-        cp: Heat capacity.
-        entropy: Entropy.
-        enthalpy: Enthalpy.
+        v: Volume per mol of the phase's oxides, in cm3/mol.
+        v_fu: Volume per mol of formula unit, in cm3/mol.
+        alpha: Thermal expansivity, in 1/K.
+        beta: Isothermal compressibility, in 1/GPa.
+        cp: Heat capacity per mol of the phase's oxides, in kJ/K/mol.
+        entropy: Entropy per mol of the phase's oxides, in kJ/K/mol.
+        enthalpy: Enthalpy per mol of the phase's oxides, in kJ/mol.
         rho: Density, in kg/m3.
         bulk_mod: Bulk modulus.
         shear_mod: Shear modulus.
@@ -310,6 +314,7 @@ class PurePhase:
     g: float
     delta_g: float
     v: float
+    v_fu: float
     alpha: float
     beta: float
     cp: float
@@ -334,6 +339,7 @@ class PurePhase:
             g=c.G,
             delta_g=c.deltaG,
             v=c.V,
+            v_fu=c.V_fu,
             alpha=c.alpha,
             beta=c.beta,
             cp=c.cp,
@@ -476,6 +482,7 @@ _PURE_PHASE_PROPERTIES = (
     "g",
     "delta_g",
     "v",
+    "v_fu",
     "alpha",
     "beta",
     "cp",
@@ -583,10 +590,10 @@ class EquilibriumResult:
         a_mgo: Activity of MgO.
         a_feo: Activity of FeO.
         alpha: System thermal expansivity.
-        beta: System compressibility.
+        beta: System isothermal compressibility, in 1/GPa.
         cp: System heat capacity.
-        s_cp: Specific heat capacity.
-        cp_wt: Heat capacity per unit mass.
+        s_cp: Specific heat capacity, in J/K/kg.
+        cp_wt: Same as `s_cp`.
         v: System molar volume.
         v_cm3: System volume, in cm3.
         entropy: System entropy.

@@ -8,8 +8,10 @@ directly by users of the package -- see :mod:`magemin.core` for the public API.
 import ctypes
 import ctypes.util
 import os
+import re
 from pathlib import Path
 
+from magemin._download import MIN_MAGEMIN_VERSION
 from magemin.errors import MAGEMinLibraryNotFoundError
 
 _BUILD_INSTRUCTIONS = (
@@ -37,6 +39,7 @@ class StbSSPhase(ctypes.Structure):
         ("G", ctypes.c_double),
         ("deltaG", ctypes.c_double),
         ("V", ctypes.c_double),
+        ("V_fu", ctypes.c_double),
         ("alpha", ctypes.c_double),
         ("beta", ctypes.c_double),
         ("cp", ctypes.c_double),
@@ -103,6 +106,7 @@ class StbPPPhase(ctypes.Structure):
         ("G", ctypes.c_double),
         ("deltaG", ctypes.c_double),
         ("V", ctypes.c_double),
+        ("V_fu", ctypes.c_double),
         ("alpha", ctypes.c_double),
         ("beta", ctypes.c_double),
         ("cp", ctypes.c_double),
@@ -310,7 +314,7 @@ def _load(path: str | Path) -> ctypes.CDLL:
     if missing:
         raise MAGEMinLibraryNotFoundError(
             f"{path} lacks the MAGEMin C API this package needs (missing {', '.join(missing)}); "
-            "it is too old -- install a newer MAGEMin (>= 2.0.8) with `magemin-install`."
+            "it is too old -- install a newer MAGEMin (>= 2.0.9) with `magemin-install`."
         )
 
     handle_p = ctypes.POINTER(MAGEMin_Handle)
@@ -411,3 +415,34 @@ def get_library() -> ctypes.CDLL:
         return _library
 
     raise MAGEMinLibraryNotFoundError(_BUILD_INSTRUCTIONS)
+
+
+_VERSION_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+_version_checked = False
+
+
+def check_version(result: StbSystem) -> None:
+    """Raise if the loaded library is older than `MIN_MAGEMIN_VERSION`.
+
+    The C API is the same since 2.0.8, so `_REQUIRED_API` cannot tell releases apart, but the
+    phase struct layout mirrored above (`V_fu`) is 2.0.9's. `MAGEMin_ver` is ``stb_system``'s
+    first field, so it reads correctly under either layout. Checked on the first result only.
+
+    Args:
+        result: A ``stb_system`` just returned by ``MAGEMin_ComputeEquilibrium``.
+
+    Raises:
+        MAGEMinLibraryNotFoundError: If the reported version is older than required.
+    """
+    global _version_checked
+    if _version_checked:
+        return
+    reported = (result.MAGEMin_ver or b"").decode(errors="replace")
+    match = _VERSION_RE.search(reported)
+    if match and tuple(int(part) for part in match.groups()) < MIN_MAGEMIN_VERSION:
+        required = ".".join(str(part) for part in MIN_MAGEMIN_VERSION)
+        raise MAGEMinLibraryNotFoundError(
+            f"The loaded libMAGEMin reports version {reported!r}, but this package requires "
+            f"MAGEMin >= {required}; install it with `magemin-install`."
+        )
+    _version_checked = True

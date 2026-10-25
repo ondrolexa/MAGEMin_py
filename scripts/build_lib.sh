@@ -17,7 +17,7 @@ magemin_src="${MAGEMIN_SRC_DIR:-$repo_root/MAGEMin}"
 cc="${CC:-gcc}"
 
 # Keep in sync with _MIN_SOURCE_VERSION in src/magemin/_download.py.
-min_version="2.0.8"
+min_version="2.0.9"
 version="$(grep -oE 'strcpy\(gv\.version,"[0-9]+\.[0-9]+\.[0-9]+' "$magemin_src/src/initialize.c" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+$' || true)"
 if [[ -z "$version" ]]; then
     echo "warning: could not determine the MAGEMin version; versions older than $min_version are unsupported" >&2

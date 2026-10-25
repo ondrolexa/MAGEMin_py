@@ -36,14 +36,15 @@ _ARCHIVE_URL = "https://github.com/{owner}/{repo}/archive/{ref}.tar.gz"
 _RELEASES_LATEST_URL = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
 
 _SEMVER_RE = re.compile(r"\d+\.\d+\.\d+")
-# First release with the solver/buffer/phase-suppression C API (`_lib._REQUIRED_API`).
-MIN_MAGEMIN_VERSION = (2, 0, 8)
+# First release with the solver/buffer/phase-suppression C API (`_lib._REQUIRED_API`, 2.0.8)
+# and with the phase struct layout `_lib` mirrors (`V_fu`, 2.0.9; `_lib.check_version`).
+MIN_MAGEMIN_VERSION = (2, 0, 9)
 # Floor for a source tree's own `gv.version`. Kept separate from MIN_MAGEMIN_VERSION because
 # `main` can lag behind (between releases it may still report the previous one). Whether a
 # built tree actually has the C API is checked by symbol when the library is loaded
 # (`_lib._load`).
 # Keep in sync with min_version in scripts/build_lib.sh.
-_MIN_SOURCE_VERSION = (2, 0, 8)
+_MIN_SOURCE_VERSION = (2, 0, 9)
 _SOURCE_VERSION_RE = re.compile(r'strcpy\(\s*gv\.version\s*,\s*"(\d+)\.(\d+)\.(\d+)')
 _UNSAFE_DIRNAME_CHARS_RE = re.compile(r"[^A-Za-z0-9._-]")
 # `_fetch` retries transient download failures, waiting _FETCH_RETRY_DELAY * attempt seconds.

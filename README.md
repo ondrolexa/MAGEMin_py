@@ -21,7 +21,7 @@ pip install magemin
 # or: uv add magemin
 ```
 
-Then install the MAGEMin library itself (MAGEMin 2.0.8 or newer):
+Then install the MAGEMin library itself (MAGEMin 2.0.9 or newer):
 
 ```sh
 magemin-install

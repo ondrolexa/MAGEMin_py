@@ -28,9 +28,10 @@ magemin-install --dest /path/to/dir # install somewhere else (see MAGEMIN_LIB_PA
 magemin-install --force             # reinstall over an existing install
 ```
 
-MAGEMin **2.0.8 or newer** is required: it is the first release with the C API this package uses
-(`MAGEMin_api.h`). `magemin-install` refuses older releases, and `import`-time loading rejects an
-older library with a clear error.
+MAGEMin **2.0.9 or newer** is required: the C API this package uses (`MAGEMin_api.h`) first
+appeared in 2.0.8, and 2.0.9 changed the layout of the per-phase results. `magemin-install`
+refuses older releases; a library without the C API is rejected when it is loaded, and a 2.0.8
+library on its first `compute()`, both with a clear error.
 
 ## Building from source (developers)
 

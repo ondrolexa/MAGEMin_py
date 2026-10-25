@@ -175,7 +175,7 @@ def solvus_name(database: str, phase_name: str, comp_variables: Sequence[float])
                 name = "mag"
             else:
                 name = "cc"
-        elif phase_name == "oamp_D07":
+        elif phase_name == "oamp_D12":
             name = "anth" if x[1] < 0.3 else "ged"
         elif "_" in phase_name:
             name = phase_name.split("_")[0]
@@ -267,7 +267,7 @@ def base_phase_name(database: str, mineral_name: str, mb_cpx: int = 0) -> str:
         elif mineral_name in ("sid", "mag", "ank", "cc"):
             name = "occm_F11"
         elif mineral_name in ("anth", "ged"):
-            name = "oamp_D07"
+            name = "oamp_D12"
 
     elif "_" in mineral_name:
         name = mineral_name.split("_")[0]

@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-10-25
+
+### Added
+
+- `SolutionPhase.v_fu`/`PurePhase.v_fu`: phase volume per formula unit.
+
+### Changed
+
+- Requires MAGEMin 2.0.9 or newer; an older library is rejected on the first `compute()`.
+- Solvus naming follows MAGEMin 2.0.9's `oamp_D12` model in the `"all"` database.
+- Per MAGEMin 2.0.9, phase `v`, `cp`, `entropy` and `enthalpy` are per mol of the phase's oxides,
+  and `beta` is in 1/GPa; densities and volumes use a revised finite-difference step.
+
 ## [0.1.1] - 2026-10-13
 
 ### Added
@@ -37,6 +50,7 @@ First public release.
 - `magemin-install`: prebuilt MAGEMin binaries, or source builds of unreleased versions.
 - Requires MAGEMin 2.0.8 or newer.
 
-[Unreleased]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ondrolexa/MAGEMin_py/releases/tag/v0.1.0

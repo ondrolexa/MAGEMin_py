@@ -38,7 +38,7 @@ def test_klb1_p8_t800(ig: MAGEMin) -> None:
     # rho is derived from a second Gibbs-energy derivative, which is more sensitive than g or
     # ph_frac to the floating-point rounding path -- and MAGEMin's Makefile builds with
     # -march=native, so that path (and thus rho, at the ~1e-5 relative level) varies by CPU.
-    assert result.rho == pytest.approx(3280.842, rel=1e-4)
+    assert result.rho == pytest.approx(3281.234, rel=1e-4)
 
     fractions = dict(zip(result.ph, result.ph_frac, strict=True))
     assert fractions["opx"] == pytest.approx(0.22805, abs=1e-4)
@@ -125,3 +125,24 @@ def test_infeasible_oxygen_reports_failed_status(ig: MAGEMin) -> None:
     result = ig.compute(P=8, T=800, bulk=bulk, sys_in="mol")
     assert result.status == -1
     assert result.bulk_res_norm > 1e-3
+
+
+def test_phase_volume_per_oxide_and_per_formula_unit(require_library: None) -> None:
+    """Forsterite: `v` is per mol of oxides, `v_fu` per formula unit (Mg2SiO4 = 3 oxides)."""
+    bulk = [33.333, 1e-4, 1e-4, 66.666, 1e-4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    result = MAGEMin("ig", solver=0).compute(P=0.001, T=25, bulk=bulk, sys_in="mol")
+    ol = result.solution_phases[result.ph.index("ol")]
+    assert ol.v_fu == pytest.approx(43.66, rel=2e-3)
+    assert ol.v_fu / ol.v == pytest.approx(3.0, rel=1e-3)
+
+
+def test_library_older_than_minimum_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 2.0.8 library has the same C API but an older phase struct layout: refused."""
+    from magemin import _lib
+    from magemin.errors import MAGEMinLibraryNotFoundError
+
+    monkeypatch.setattr(_lib, "_version_checked", False)
+    with pytest.raises(MAGEMinLibraryNotFoundError, match=">= 2.0.9"):
+        _lib.check_version(_lib.StbSystem(MAGEMin_ver=b"2.0.8 [13/10/2026]"))
+    _lib.check_version(_lib.StbSystem(MAGEMin_ver=b"2.0.9 [18/10/2026]"))
+    assert _lib._version_checked

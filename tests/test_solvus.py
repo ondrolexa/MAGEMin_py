@@ -53,6 +53,14 @@ def test_solvus_name_all_database_ilmm_models() -> None:
     assert base_phase_name("all", "ilmm") == "ilmm_W14"
 
 
+def test_solvus_name_all_database_oamp_model(require_library: None) -> None:
+    """The "all" database's orthoamphibole model (`oamp_D12` since MAGEMin 2.0.9)."""
+    assert "oamp_D12" in MAGEMin("all").solution_phase_names
+    assert solvus_name("all", "oamp_D12", [0.0, 0.1]) == "anth"
+    assert solvus_name("all", "oamp_D12", [0.0, 0.5]) == "ged"
+    assert base_phase_name("all", "ged") == "oamp_D12"
+
+
 def test_solvus_name_unrecognized_database_returns_unchanged() -> None:
     """A database with no disambiguation rules returns the name unchanged."""
     assert solvus_name("mtl", "spl", [0.9]) == "spl"

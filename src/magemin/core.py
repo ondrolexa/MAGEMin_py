@@ -481,6 +481,7 @@ class MAGEMin:
         )
         if not result_ptr:
             raise MAGEMinComputeError(f"MAGEMin_ComputeEquilibrium failed for P={P}, T={T}")
+        _lib.check_version(result_ptr.contents)
         final_newton_system = None
         if store_kkt:
             kkt_ptr = self._lib.MAGEMin_GetFinalNewtonSystem(self._handle)
