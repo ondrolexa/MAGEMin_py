@@ -85,8 +85,10 @@ See the [Results API reference](api/results.md) for every attribute on
 Check [`result.status`][magemin.results.EquilibriumResult] before trusting a result, especially in
 sweeps. `0` means converged; `1`-`4` mean the solver stopped at its iteration limit with an
 increasingly large residual; `-1` means it failed (mass balance not satisfied, or a non-negative
-chemical potential). A failed result's phases, fractions and compositions are meaningless -- it can
-even list the same phase name several times.
+chemical potential); `5` (MAGEMin 2.1.0 or newer, only with `solver=0` and `optimizer=1` or `2`)
+means the bulk composition lies outside the database's composition space -- no mix of its
+endmembers can reproduce it. A failed result's phases, fractions and compositions are meaningless --
+it can even list the same phase name several times.
 
 The usual cause of `-1` is an infeasible bulk composition. For example, without a buffer the `O`
 entry can only be accommodated as Fe2O3, so `O` above roughly half the moles of `FeO` cannot be

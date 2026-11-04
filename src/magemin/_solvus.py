@@ -64,7 +64,7 @@ def solvus_name(database: str, phase_name: str, comp_variables: Sequence[float])
         elif phase_name == "nph":
             name = "K-nph" if x[1] - 0.5 > 0.0 else "nph"
         elif phase_name == "cpx":
-            if x[2] - 0.6 > 0.0:
+            if x[2] - 0.85 > 0.0:
                 name = "pig"
             elif x[3] - 0.5 > 0.0:
                 name = "Na-cpx"
@@ -150,8 +150,8 @@ def solvus_name(database: str, phase_name: str, comp_variables: Sequence[float])
                 name = "amp"
         elif phase_name == "mu_W14":
             name = "pat" if x[3] - 0.5 > 0.0 else "mu"
-        elif phase_name == "cpx_W24":
-            if x[2] - 0.6 > 0.0:
+        elif phase_name in ("cpx_W24", "cpx_T21"):
+            if x[2] - 0.85 > 0.0:
                 name = "pig"
             elif x[3] - 0.5 > 0.0:
                 name = "Na-cpx"
@@ -199,6 +199,9 @@ def base_phase_name(database: str, mineral_name: str, mb_cpx: int = 0) -> str:
             databases. This package doesn't expose MAGEMin's internal `gv.mbCpx` setting, so
             the round trip `base_phase_name(solvus_name(...))` is exact only for the default
             `mb_cpx=0` case; pass `mb_cpx=1` explicitly if you need the `"aug"` mapping.
+
+    Where the `"all"` database has several models for one mineral (`ilm_W24`/`ilm_W00`,
+    `cpx_W24`/`cpx_T21`), the first-listed model is returned.
 
     Returns:
         The raw solution-phase model name, or `mineral_name` unchanged if no rule applies.

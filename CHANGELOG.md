@@ -7,6 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-04
+
+### Added
+
+- `EquilibriumResult.status == 5` documented: bulk outside the composition space (MAGEMin 2.1.0,
+  `solver=0` with `optimizer` 1 or 2).
+- Solvus naming for the `"all"` database's `cpx_T21` clinopyroxene model.
+
+### Changed
+
+- Tested against MAGEMin 2.1.0, whose `"all"` database adds the `liq_H26`, `bi_H26`, `amp_H26` and
+  `fl_H26` models; 2.0.9 remains the minimum.
+- Solvus naming follows MAGEMin 2.1.0: the clinopyroxene/pigeonite (`cpx`/`pig`) threshold is
+  raised from 0.6 to 0.85.
+
 ## [0.1.2] - 2026-10-25
 
 ### Added
@@ -50,7 +65,8 @@ First public release.
 - `magemin-install`: prebuilt MAGEMin binaries, or source builds of unreleased versions.
 - Requires MAGEMin 2.0.8 or newer.
 
-[Unreleased]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ondrolexa/MAGEMin_py/releases/tag/v0.1.0

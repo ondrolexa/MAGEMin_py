@@ -16,8 +16,9 @@ def test_name_solvus_true_disambiguates_fsp(ig: MAGEMin) -> None:
     plain = ig.compute(P=10, T=1100, bulk=_WT_BULK, sys_in="wt", name_solvus=False)
     disambiguated = ig.compute(P=10, T=1100, bulk=_WT_BULK, sys_in="wt", name_solvus=True)
 
-    assert plain.ph == ("cpx", "liq", "fsp")
-    assert disambiguated.ph == ("cpx", "liq", "pl")
+    # Phase order is a levelling artifact; only the names are under test.
+    assert sorted(plain.ph) == ["cpx", "fsp", "liq"]
+    assert disambiguated.ph == tuple("pl" if p == "fsp" else p for p in plain.ph)
     # Only the ph_type[i] == 1 (solution phase) entries can move; pure-phase
     # entries (none here) and everything else about the result is untouched.
     assert disambiguated.g == plain.g
@@ -29,7 +30,7 @@ def test_name_solvus_independent_of_light(ig: MAGEMin) -> None:
     result = ig.compute(P=10, T=1100, bulk=_WT_BULK, sys_in="wt", light=True, name_solvus=True)
 
     assert result.solution_phases == ()
-    assert result.ph == ("cpx", "liq", "pl")
+    assert sorted(result.ph) == ["cpx", "liq", "pl"]
 
 
 def test_base_phase_name_round_trips_solvus_name() -> None:
@@ -43,6 +44,22 @@ def test_solvus_name_synthetic_fsp_threshold() -> None:
     """solvus_name disambiguates fsp using comp_variables[1] against the 0.5 threshold."""
     assert solvus_name("ig", "fsp", [0.0, 0.9]) == "afs"
     assert solvus_name("ig", "fsp", [0.0, 0.1]) == "pl"
+
+
+def test_solvus_name_cpx_pigeonite_threshold() -> None:
+    """Pigeonite needs comp_variables[2] > 0.85 (raised from 0.6 in MAGEMin 2.1.0)."""
+    for database, model in (("ig", "cpx"), ("igad", "cpx"), ("all", "cpx_W24"), ("all", "cpx_T21")):
+        assert solvus_name(database, model, [0.0, 0.0, 0.7, 0.0]) == "cpx"
+        assert solvus_name(database, model, [0.0, 0.0, 0.9, 0.0]) == "pig"
+        assert solvus_name(database, model, [0.0, 0.0, 0.7, 0.6]) == "Na-cpx"
+    assert base_phase_name("all", "pig") == "cpx_W24"
+
+
+def test_all_database_h26_models(require_library: None) -> None:
+    """MAGEMin 2.1.0 added the H26 liquid/biotite/amphibole/fluid models to "all"."""
+    names = MAGEMin("all").solution_phase_names
+    for model in ("liq_H26", "bi_H26", "amp_H26", "fl_H26", "cpx_T21"):
+        assert model in names
 
 
 def test_solvus_name_all_database_ilmm_models() -> None:

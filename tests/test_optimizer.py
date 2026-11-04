@@ -53,6 +53,17 @@ def test_optimizer_handles_sub_fmas_system(require_library: None) -> None:
     assert result.ph
 
 
+def test_optimizer_flags_bulk_outside_composition_space(require_library: None) -> None:
+    """MAGEMin >= 2.1.0 reports status 5 when no endmember mix reproduces the bulk.
+
+    No `ig` phase holds K2O without SiO2/Al2O3, so a TiO2 + K2O bulk can't be balanced.
+    """
+    with MAGEMin("ig", solver=0, optimizer=1) as mg:
+        bulk = [{"TiO2": 1.0, "K2O": 1.0}.get(ox, 0.0) for ox in mg.oxide_names]
+        result = mg.compute(P=10, T=1100, bulk=bulk, sys_in="mol")
+    assert result.status == 5
+
+
 def test_final_newton_step_off_still_converges(require_library: None) -> None:
     with MAGEMin("ig", final_newton_step=False) as mg:
         assert mg.final_newton_step is False

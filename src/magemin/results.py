@@ -560,7 +560,10 @@ class EquilibriumResult:
             failed (mass-balance residual above 1e-3, or a non-negative chemical
             potential), typically from an infeasible bulk composition (e.g. more
             `O` than its Fe can take up as Fe2O3 with no buffer); every phase
-            field (`ph`, fractions, compositions) is then meaningless.
+            field (`ph`, fractions, compositions) is then meaningless. `5` (MAGEMin
+            >= 2.1.0, `solver=0` with `optimizer` 1 or 2 only): the bulk composition lies
+            outside the database's composition space (no non-negative mix of its
+            endmembers reproduces it); the result is likewise meaningless.
         n_ox: Number of oxide/system components.
         oxides: Oxide component names, in `bulk`/`bulk_wt` order.
         elements: Element names corresponding to `oxides`.
