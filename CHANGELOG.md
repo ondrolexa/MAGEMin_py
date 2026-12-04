@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-04
+
+### Added
+
+- `MAGEMin.max_driving_force`, `minimize_solution_phase`, `evaluate_solution_phase` and
+  `solution_phase_info` (with `SolutionPhaseMinimum`, `SolutionPhaseEvaluation`,
+  `SolutionPhaseInfo`): Gibbs energy and maximum driving force of a single solution phase, e.g.
+  the nucleation affinity of a suppressed phase.
+- `model_variants` option of `MAGEMin`, `multi_point_minimization`, `PhaseDiagram` and
+  `Pseudosection`: fixes which variant of the `mb`/`mp` ilm/ilmm, sp/mt and dio/aug model pairs is
+  used, so suppressing a phase no longer switches them.
+
+### Changed
+
+- Requires MAGEMin 2.1.1 or newer; its `"all"` database adds the `liq_W24d` model.
+
 ## [0.1.3] - 2026-11-04
 
 ### Added
@@ -65,7 +81,8 @@ First public release.
 - `magemin-install`: prebuilt MAGEMin binaries, or source builds of unreleased versions.
 - Requires MAGEMin 2.0.8 or newer.
 
-[Unreleased]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ondrolexa/MAGEMin_py/compare/v0.1.0...v0.1.1

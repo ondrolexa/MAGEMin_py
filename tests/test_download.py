@@ -30,13 +30,13 @@ def test_resolve_ref_latest_is_main() -> None:
 
 
 def test_resolve_ref_semver_gets_v_prefix() -> None:
-    assert _download.resolve_ref("2.0.9") == "v2.0.9"
-    assert _download.resolve_ref("2.1.0") == "v2.1.0"
+    assert _download.resolve_ref("2.1.1") == "v2.1.1"
+    assert _download.resolve_ref("2.2.0") == "v2.2.0"
 
 
 def test_resolve_ref_rejects_versions_below_minimum() -> None:
-    with pytest.raises(MAGEMinDownloadError, match=">= 2.0.9"):
-        _download.resolve_ref("2.0.8")
+    with pytest.raises(MAGEMinDownloadError, match=">= 2.1.1"):
+        _download.resolve_ref("2.1.0")
 
 
 def test_resolve_ref_passthrough_for_non_semver() -> None:
@@ -317,7 +317,7 @@ class _Recorder:
             (cwd / "libMAGEMin.dylib").write_bytes(b"lib")
 
 
-def _fake_src_dir(tmp_path: Path, version: str = "2.0.9") -> Path:
+def _fake_src_dir(tmp_path: Path, version: str = "2.1.1") -> Path:
     """A MAGEMin source tree stub whose src/initialize.c declares `version`."""
     src_dir = tmp_path / "MAGEMin"
     (src_dir / "src").mkdir(parents=True)
@@ -392,9 +392,9 @@ def test_build_rejects_source_tree_below_minimum(
 ) -> None:
     recorder = _Recorder()
     monkeypatch.setattr(_download, "_run", recorder)
-    src_dir = _fake_src_dir(tmp_path, version="2.0.8")
+    src_dir = _fake_src_dir(tmp_path, version="2.1.0")
 
-    with pytest.raises(MAGEMinDownloadError, match="MAGEMin 2.0.8 is not supported"):
+    with pytest.raises(MAGEMinDownloadError, match="MAGEMin 2.1.0 is not supported"):
         _download.build(src_dir)
     assert recorder.calls == []
 
@@ -579,7 +579,7 @@ class _FakeJll:
         name = repo.removesuffix("_jll")
         if file == "Project.toml":
             return (
-                'name = "MAGEMin_jll"\nversion = "2.0.9+0"\n'
+                'name = "MAGEMin_jll"\nversion = "2.1.1+0"\n'
                 '[deps]\nNLopt_jll = "x"\nOpenBLAS32_jll = "x"\n'
                 'CompilerSupportLibraries_jll = "x"\n'
                 '[compat]\nNLopt_jll = "=2.8.0"\n'
@@ -648,7 +648,7 @@ def test_install_artifact_windows_layout_uses_bin(tmp_path: Path) -> None:
 def test_install_binary_default_dest_writes_marker(fake_jll: _FakeJll, tmp_path: Path) -> None:
     lib_path = _download.install_binary()
 
-    assert lib_path == tmp_path / "cache" / "MAGEMin-2.0.9-bin" / "libMAGEMin.so"
+    assert lib_path == tmp_path / "cache" / "MAGEMin-2.1.1-bin" / "libMAGEMin.so"
     marker = (tmp_path / "cache" / "current.txt").read_text().strip()
     assert Path(marker) == lib_path.parent
 
@@ -671,7 +671,7 @@ def test_install_binary_rejects_newest_release_below_minimum(
     fake_jll: _FakeJll, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def old_jll_file(repo: str, ref: str, file: str) -> str:
-        return fake_jll.jll_file(repo, ref, file).replace('"2.0.9+0"', '"2.0.8+0"')
+        return fake_jll.jll_file(repo, ref, file).replace('"2.1.1+0"', '"2.1.0+0"')
 
     monkeypatch.setattr(_download, "_jll_file", old_jll_file)
     with pytest.raises(MAGEMinDownloadError, match="newest release"):
@@ -688,8 +688,8 @@ def test_install_binary_rejects_non_release_versions(fake_jll: _FakeJll) -> None
     ("version", "from_source", "expected"),
     [
         (None, False, "binary"),
-        ("2.0.9", False, "binary"),
-        ("2.0.9", True, "source"),
+        ("2.1.1", False, "binary"),
+        ("2.1.1", True, "source"),
         ("latest", False, "source"),
         ("some-branch", False, "source"),
     ],

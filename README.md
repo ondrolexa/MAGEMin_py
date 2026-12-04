@@ -9,8 +9,9 @@ mineral assemblage for a given bulk-rock composition and pressure/temperature co
 `magemin` wraps `MAGEMin`'s own official C API (`MAGEMin_api.h`) via
 [`ctypes`](https://docs.python.org/3/library/ctypes.html) -- a small, stable surface intended by
 upstream for external C/C++ callers: init/compute/free, oxide and phase names, solver choice,
-oxygen buffer / fixed activity, fixed chemical potentials, phase suppression, and the seismic
-averaging scheme. This package contains no C code of its
+oxygen buffer / fixed activity, fixed chemical potentials, phase suppression and model variants,
+the seismic averaging scheme, and single solution-phase evaluation (e.g. the driving force of a
+suppressed phase). This package contains no C code of its
 own; it loads the official prebuilt MAGEMin library (see [Installation](#installation)). See
 [Scope and limitations](#scope-and-limitations) for what's still out of scope.
 
@@ -21,7 +22,7 @@ pip install magemin
 # or: uv add magemin
 ```
 
-Then install the MAGEMin library itself (MAGEMin 2.0.9 or newer):
+Then install the MAGEMin library itself (MAGEMin 2.1.1 or newer):
 
 ```sh
 magemin-install
@@ -175,7 +176,8 @@ uv run mkdocs build   # static site in site/
 ## Scope and limitations
 
 This package wraps MAGEMin's C API (`MAGEMin_api.h`), which covers buffer/activity fixing,
-fixed chemical potentials, phase suppression, the seismic averaging scheme and the `sb` databases. It does **not** support:
+fixed chemical potentials, phase suppression, model variants, the seismic averaging scheme,
+single solution-phase evaluation and the `sb` databases. It does **not** support:
 
 - Predefined bulk-rock compositions beyond the small hand-curated set in `bulk_rocks` (no lookup of
   MAGEMin's full internal `--test` composition tables)

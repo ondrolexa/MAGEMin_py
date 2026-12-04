@@ -17,3 +17,16 @@ handle staying open or unreused.
 ::: magemin.results.PurePhase
 
 ::: magemin.results.FinalNewtonSystem
+
+## Single solution phases
+
+Returned by [`MAGEMin.solution_phase_info`][magemin.core.MAGEMin.solution_phase_info],
+[`evaluate_solution_phase`][magemin.core.MAGEMin.evaluate_solution_phase],
+[`minimize_solution_phase`][magemin.core.MAGEMin.minimize_solution_phase] and
+[`max_driving_force`][magemin.core.MAGEMin.max_driving_force].
+
+::: magemin.results.SolutionPhaseInfo
+
+::: magemin.results.SolutionPhaseEvaluation
+
+::: magemin.results.SolutionPhaseMinimum

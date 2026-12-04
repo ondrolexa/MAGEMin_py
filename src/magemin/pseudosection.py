@@ -12,13 +12,13 @@ the optional `plot` extra instead).
 from __future__ import annotations
 
 import functools
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from magemin import _diagrams, _mesh
 from magemin.bulk_rocks import BulkRock
-from magemin.core import multi_point_minimization
+from magemin.core import _normalize_model_variants, multi_point_minimization
 from magemin.errors import MAGEMinPlottingError
 from magemin.results import EquilibriumResult
 
@@ -87,6 +87,8 @@ class Pseudosection:
             like `solver`.
         final_newton_step: The `final_newton_step` this pseudosection was computed with, reused
             by `refine()` like `solver`.
+        model_variants: The fixed `model_variants` switches this pseudosection was
+            computed with (see `MAGEMin.model_variants`), reused by `refine()` like `solver`.
     """
 
     kind: Literal["PT", "PX", "TX"]
@@ -111,6 +113,7 @@ class Pseudosection:
     _mapping: _diagrams._AxisMapping = field(repr=False)
     optimizer: int = 0
     final_newton_step: bool = True
+    model_variants: dict[str, int] = field(default_factory=dict, hash=False)
 
     def __str__(self) -> str:
         """Return a human-readable summary."""
@@ -147,6 +150,7 @@ class Pseudosection:
         solver: int,
         optimizer: int,
         final_newton_step: bool,
+        model_variants: dict[str, int],
         state: _mesh._MeshState,
     ) -> Pseudosection:
         """Assemble a `Pseudosection` from a `_mesh.refine_mesh()` result."""
@@ -173,6 +177,7 @@ class Pseudosection:
             _mapping=mapping,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     @classmethod
@@ -199,7 +204,9 @@ class Pseudosection:
         solver: int,
         optimizer: int,
         final_newton_step: bool,
+        model_variants: int | Mapping[str, int] | None,
     ) -> Pseudosection:
+        model_variants = _normalize_model_variants(model_variants)
         state = _mesh.refine_mesh(
             database,
             mapping,
@@ -216,6 +223,7 @@ class Pseudosection:
                 multi_point_minimization,
                 optimizer=optimizer,
                 final_newton_step=final_newton_step,
+                model_variants=model_variants,
             ),
         )
         return cls._from_state(
@@ -233,6 +241,7 @@ class Pseudosection:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
             state=state,
         )
 
@@ -261,6 +270,7 @@ class Pseudosection:
         solver: int = 2,
         optimizer: int = 0,
         final_newton_step: bool = True,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> Pseudosection:
         """Compute an adaptive Delaunay-mesh pressure-temperature pseudosection.
 
@@ -295,6 +305,7 @@ class Pseudosection:
             solver: As for `MAGEMin.__init__`.
             optimizer: As for `MAGEMin.__init__`.
             final_newton_step: As for `MAGEMin.__init__`.
+            model_variants: As for `MAGEMin.__init__`.
 
         Returns:
             The computed pseudosection.
@@ -334,6 +345,7 @@ class Pseudosection:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     @classmethod
@@ -362,6 +374,7 @@ class Pseudosection:
         solver: int = 2,
         optimizer: int = 0,
         final_newton_step: bool = True,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> Pseudosection:
         """Compute an adaptive Delaunay-mesh PX pseudosection at fixed temperature.
 
@@ -393,6 +406,7 @@ class Pseudosection:
             solver: As for `MAGEMin.__init__`.
             optimizer: As for `MAGEMin.__init__`.
             final_newton_step: As for `MAGEMin.__init__`.
+            model_variants: As for `MAGEMin.__init__`.
 
         Returns:
             The computed pseudosection.
@@ -430,6 +444,7 @@ class Pseudosection:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     @classmethod
@@ -458,6 +473,7 @@ class Pseudosection:
         solver: int = 2,
         optimizer: int = 0,
         final_newton_step: bool = True,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> Pseudosection:
         """Compute an adaptive Delaunay-mesh TX pseudosection at fixed pressure.
 
@@ -489,6 +505,7 @@ class Pseudosection:
             solver: As for `MAGEMin.__init__`.
             optimizer: As for `MAGEMin.__init__`.
             final_newton_step: As for `MAGEMin.__init__`.
+            model_variants: As for `MAGEMin.__init__`.
 
         Returns:
             The computed pseudosection.
@@ -526,6 +543,7 @@ class Pseudosection:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     def refine(
@@ -574,6 +592,7 @@ class Pseudosection:
                 multi_point_minimization,
                 optimizer=self.optimizer,
                 final_newton_step=self.final_newton_step,
+                model_variants=self.model_variants,
             ),
             initial_points=initial_points,
             initial_results=initial_results,
@@ -593,6 +612,7 @@ class Pseudosection:
             solver=self.solver,
             optimizer=self.optimizer,
             final_newton_step=self.final_newton_step,
+            model_variants=self.model_variants,
             state=state,
         )
 

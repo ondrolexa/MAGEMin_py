@@ -11,14 +11,14 @@ MAGEMin_C.jl's `AMR.jl`.
 from __future__ import annotations
 
 import functools
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from magemin import _diagrams
 from magemin._diagrams import _LatticePoint
 from magemin.bulk_rocks import BulkRock
-from magemin.core import MAGEMin, multi_point_minimization
+from magemin.core import MAGEMin, _normalize_model_variants, multi_point_minimization
 from magemin.errors import MAGEMinPlottingError
 from magemin.results import EquilibriumResult
 
@@ -111,6 +111,8 @@ class PhaseDiagram:
             like `solver`.
         final_newton_step: The `final_newton_step` this diagram was computed with, reused
             by `refine()` like `solver`.
+        model_variants: The fixed `model_variants` switches this diagram was
+            computed with (see `MAGEMin.model_variants`), reused by `refine()` like `solver`.
     """
 
     kind: Literal["PT", "PX", "TX"]
@@ -134,6 +136,7 @@ class PhaseDiagram:
     _mapping: _diagrams._AxisMapping = field(repr=False)
     optimizer: int = 0
     final_newton_step: bool = True
+    model_variants: dict[str, int] = field(default_factory=dict, hash=False)
 
     def __str__(self) -> str:
         """Return a human-readable summary."""
@@ -174,6 +177,7 @@ class PhaseDiagram:
         solver: int,
         optimizer: int,
         final_newton_step: bool,
+        model_variants: dict[str, int],
         n_components: int,
         leaves: list[_diagrams._ResolvedCell],
         cache: dict[_LatticePoint, EquilibriumResult],
@@ -215,6 +219,7 @@ class PhaseDiagram:
             _mapping=mapping,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     @classmethod
@@ -237,7 +242,9 @@ class PhaseDiagram:
         solver: int,
         optimizer: int,
         final_newton_step: bool,
+        model_variants: int | Mapping[str, int] | None,
     ) -> PhaseDiagram:
+        model_variants = _normalize_model_variants(model_variants)
         with MAGEMin(database, solver=solver) as mg:
             n_components = mg.n_oxides
 
@@ -253,6 +260,7 @@ class PhaseDiagram:
                 multi_point_minimization,
                 optimizer=optimizer,
                 final_newton_step=final_newton_step,
+                model_variants=model_variants,
             ),
         )
         return cls._from_leaves(
@@ -270,6 +278,7 @@ class PhaseDiagram:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
             n_components=n_components,
             leaves=leaves,
             cache=cache,
@@ -296,6 +305,7 @@ class PhaseDiagram:
         solver: int = 2,
         optimizer: int = 0,
         final_newton_step: bool = True,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> PhaseDiagram:
         """Compute an adaptive pressure-temperature diagram at fixed bulk composition.
 
@@ -324,6 +334,7 @@ class PhaseDiagram:
             solver: As for `MAGEMin.__init__`.
             optimizer: As for `MAGEMin.__init__`.
             final_newton_step: As for `MAGEMin.__init__`.
+            model_variants: As for `MAGEMin.__init__`.
 
         Returns:
             The computed diagram.
@@ -356,6 +367,7 @@ class PhaseDiagram:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     @classmethod
@@ -380,6 +392,7 @@ class PhaseDiagram:
         solver: int = 2,
         optimizer: int = 0,
         final_newton_step: bool = True,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> PhaseDiagram:
         """Compute an adaptive pressure-composition diagram at fixed temperature.
 
@@ -408,6 +421,7 @@ class PhaseDiagram:
             solver: As for `MAGEMin.__init__`.
             optimizer: As for `MAGEMin.__init__`.
             final_newton_step: As for `MAGEMin.__init__`.
+            model_variants: As for `MAGEMin.__init__`.
 
         Returns:
             The computed diagram.
@@ -441,6 +455,7 @@ class PhaseDiagram:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     @classmethod
@@ -465,6 +480,7 @@ class PhaseDiagram:
         solver: int = 2,
         optimizer: int = 0,
         final_newton_step: bool = True,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> PhaseDiagram:
         """Compute an adaptive temperature-composition diagram at fixed pressure.
 
@@ -493,6 +509,7 @@ class PhaseDiagram:
             solver: As for `MAGEMin.__init__`.
             optimizer: As for `MAGEMin.__init__`.
             final_newton_step: As for `MAGEMin.__init__`.
+            model_variants: As for `MAGEMin.__init__`.
 
         Returns:
             The computed diagram.
@@ -526,6 +543,7 @@ class PhaseDiagram:
             solver=solver,
             optimizer=optimizer,
             final_newton_step=final_newton_step,
+            model_variants=model_variants,
         )
 
     def plot(
@@ -947,6 +965,7 @@ class PhaseDiagram:
                 multi_point_minimization,
                 optimizer=self.optimizer,
                 final_newton_step=self.final_newton_step,
+                model_variants=self.model_variants,
             ),
             initial_cache=initial_cache,
         )
@@ -965,6 +984,7 @@ class PhaseDiagram:
             solver=self.solver,
             optimizer=self.optimizer,
             final_newton_step=self.final_newton_step,
+            model_variants=self.model_variants,
             n_components=self.n_components,
             leaves=leaves,
             cache=cache,

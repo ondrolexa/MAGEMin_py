@@ -35,9 +35,9 @@ def test_install_prebuilt_latest_release(tmp_path):  # noqa: ANN001, ANN201
 
 
 def test_prebuilt_release_below_minimum_is_rejected(tmp_path):  # noqa: ANN001, ANN201
-    """2.0.8 predates the phase struct layout mirrored here, so it is refused before download."""
-    with pytest.raises(MAGEMinDownloadError, match=">= 2.0.9"):
-        _download.install("2.0.8", dest=tmp_path / "bin")
+    """2.1.0 lacks part of the C API wrapped here, so it is refused before download."""
+    with pytest.raises(MAGEMinDownloadError, match=">= 2.1.1"):
+        _download.install("2.1.0", dest=tmp_path / "bin")
 
 
 def test_install_from_source_main_branch(tmp_path):  # noqa: ANN001, ANN201

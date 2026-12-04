@@ -27,6 +27,9 @@ from magemin.results import (
     MetastableSolutionPhase,
     PurePhase,
     SolutionPhase,
+    SolutionPhaseEvaluation,
+    SolutionPhaseInfo,
+    SolutionPhaseMinimum,
 )
 
 __all__ = [
@@ -48,6 +51,9 @@ __all__ = [
     "MetastableSolutionPhase",
     "PurePhase",
     "FinalNewtonSystem",
+    "SolutionPhaseInfo",
+    "SolutionPhaseEvaluation",
+    "SolutionPhaseMinimum",
     "MAGEMinError",
     "MAGEMinLibraryNotFoundError",
     "MAGEMinInitError",

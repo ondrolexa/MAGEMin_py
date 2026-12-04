@@ -137,12 +137,12 @@ def test_phase_volume_per_oxide_and_per_formula_unit(require_library: None) -> N
 
 
 def test_library_older_than_minimum_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A 2.0.8 library has the same C API but an older phase struct layout: refused."""
+    """A library reporting a version below the minimum is refused, even with every symbol."""
     from magemin import _lib
     from magemin.errors import MAGEMinLibraryNotFoundError
 
     monkeypatch.setattr(_lib, "_version_checked", False)
-    with pytest.raises(MAGEMinLibraryNotFoundError, match=">= 2.0.9"):
-        _lib.check_version(_lib.StbSystem(MAGEMin_ver=b"2.0.8 [13/10/2026]"))
-    _lib.check_version(_lib.StbSystem(MAGEMin_ver=b"2.0.9 [18/10/2026]"))
+    with pytest.raises(MAGEMinLibraryNotFoundError, match=">= 2.1.1"):
+        _lib.check_version(_lib.StbSystem(MAGEMin_ver=b"2.1.0 [28/10/2026]"))
+    _lib.check_version(_lib.StbSystem(MAGEMin_ver=b"2.1.1 [04/12/2026]"))
     assert _lib._version_checked

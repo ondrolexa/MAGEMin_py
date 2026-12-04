@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ctypes
+import itertools
+import math
 import os
 import warnings
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from typing import Literal, NamedTuple
 
@@ -17,7 +19,13 @@ from magemin.errors import (
     MAGEMinComputeError,
     MAGEMinInitError,
 )
-from magemin.results import EquilibriumResult, FinalNewtonSystem
+from magemin.results import (
+    EquilibriumResult,
+    FinalNewtonSystem,
+    SolutionPhaseEvaluation,
+    SolutionPhaseInfo,
+    SolutionPhaseMinimum,
+)
 
 _VALID_SYS_IN = ("mol", "wt")
 
@@ -48,6 +56,47 @@ _SEISMIC_SCHEMES = {"VRH": 0, "HS": 1}
 # MAGEMin's mu_fix_idx/mu_fix_val arrays hold maxlen_ox = 16 entries; MAGEMin_InitMuFix writes
 # past them for more names before validating anything, so the count is capped here first.
 _MAX_MU_FIX = 16
+# MAGEMin_SetModelVariant's switches (the CLI option names), and the values a switch can be
+# fixed to; a switch absent from `model_variants` stays automatic (-1 in C).
+_MODEL_VARIANT_SWITCHES = ("mbCpx", "mbIlm", "mpSp", "mpIlm")
+_VALID_MODEL_VARIANTS = frozenset({0, 1, 2})
+
+
+def _normalize_model_variants(model_variants: int | Mapping[str, int] | None) -> dict[str, int]:
+    """Validate `model_variants` into a `{switch: value}` dict of the fixed switches.
+
+    Raises:
+        MAGEMinInitError: If a switch name or value is invalid.
+    """
+    if model_variants is None:
+        return {}
+    if isinstance(model_variants, Mapping):
+        variants = dict(model_variants)
+    else:
+        variants = dict.fromkeys(_MODEL_VARIANT_SWITCHES, model_variants)
+    for name, value in variants.items():
+        if name not in _MODEL_VARIANT_SWITCHES:
+            raise MAGEMinInitError(
+                f"unknown model-variant switch {name!r}; expected one of {_MODEL_VARIANT_SWITCHES}"
+            )
+        if isinstance(value, bool) or value not in _VALID_MODEL_VARIANTS:
+            raise MAGEMinInitError(
+                f"model variant {name!r} must be one of {sorted(_VALID_MODEL_VARIANTS)}, "
+                f"got {value!r}"
+            )
+    return variants
+
+
+# MAGEMin_EvaluateSolutionPhase/MAGEMin_MinimizeSolutionPhase return codes.
+_SOLUTION_PHASE_ERRORS = {
+    -1: "unknown phase or wrong number of values",
+    -2: "no equilibrium computed yet on this instance; call compute() first",
+    -3: "only THERMOCALC-type databases are supported",
+}
+# `max_driving_force`'s start grid: `starts` x-eos values per variable, evenly over
+# [0.15, 0.85] (starts=3 gives upstream's examples/solution_phase_driving_force.c grid), capped
+# at this many points (the grid grows as starts ** n_xeos).
+_MAX_GRID_STARTS = 100_000
 
 
 class MAGEMin:
@@ -74,6 +123,7 @@ class MAGEMin:
         mu_fix: Sequence[str] = (),
         seismic_scheme: Literal["VRH", "HS"] = "VRH",
         seismic_weight: float = 0.5,
+        model_variants: int | Mapping[str, int] | None = None,
     ) -> None:
         """Initialize a MAGEMin database handle.
 
@@ -136,14 +186,27 @@ class MAGEMin:
                 `seismic_scheme`, in `[0, 1]`: for `"VRH"`, `0` = Reuss,
                 `0.5` = classic VRH (the default), `1` = Voigt; for `"HS"`,
                 `0` = HS-, `0.5` = HS average, `1` = HS+.
+            model_variants: Which variant of the near-degenerate solution-model
+                pairs gets pseudocompounds, per switch: `"mbCpx"` (`mb`: `0` =
+                omphacite `dio`, `1` = augite `aug`), `"mbIlm"` (`mb`: `0` =
+                `ilm`, `1` = `ilmm`), `"mpSp"` (`mp`: `0` = `sp`, `1` = `mt`),
+                `"mpIlm"` (`mp`: `0` = `ilm`, `1` = `ilmm`); `2` generates both
+                variants. A single int fixes all four switches. A switch left
+                out is automatic (the default): both variants while any phase is
+                suppressed, the `0` variant otherwise -- so suppressing *any*
+                phase also switches the variants, which can move phase
+                boundaries substantially. Fix them (e.g. `model_variants=2`)
+                whenever results with and without `suppress_phases` are
+                compared. Set once here, like `solver`; switches of other
+                databases have no effect.
 
         Raises:
             MAGEMinLibraryNotFoundError: If libMAGEMin cannot be located.
             MAGEMinInitError: If `database` is unrecognized, `solver` is not
                 `0`/`1`/`2`/`3`, `optimizer` is not `0`/`1`/`2`, `mu_fix` names
                 an oxide twice, more than 16 oxides, or an oxide this database
-                lacks, `seismic_scheme`/`seismic_weight` is invalid, or the
-                underlying init call fails.
+                lacks, `seismic_scheme`/`seismic_weight` or `model_variants`
+                is invalid, or the underlying init call fails.
         """
         self._closed = True  # set before anything that can raise, for __del__ safety
         if database not in _VALID_DATABASES:
@@ -173,6 +236,7 @@ class MAGEMin:
             )
         if not 0.0 <= seismic_weight <= 1.0:
             raise MAGEMinInitError(f"seismic_weight must be in [0, 1], got {seismic_weight!r}")
+        variants = _normalize_model_variants(model_variants)
         self._lib = _lib.get_library()
         if mu_fix:
             names = (ctypes.c_char_p * len(mu_fix))(*(name.encode() for name in mu_fix))
@@ -210,7 +274,14 @@ class MAGEMin:
                 f"MAGEMin_SetSeismicScheme rejected seismic_scheme={seismic_scheme!r}, "
                 f"seismic_weight={seismic_weight!r}"
             )
+        for name, value in variants.items():
+            if self._lib.MAGEMin_SetModelVariant(self._handle, name.encode(), value) != 0:
+                self.close()
+                raise MAGEMinInitError(f"MAGEMin_SetModelVariant rejected {name}={value!r}")
         self._database = database
+        self._model_variants = variants
+        self._last_gamma: tuple[float, ...] | None = None
+        self._solution_phase_sizes: dict[str, tuple[int, int]] = {}
         self._solver = solver
         self._optimizer = optimizer
         self._final_newton_step = bool(final_newton_step)
@@ -261,6 +332,11 @@ class MAGEMin:
     def seismic_weight(self) -> float:
         """The soft-to-stiff bound weight of `seismic_scheme` (see `__init__`)."""
         return self._seismic_weight
+
+    @property
+    def model_variants(self) -> dict[str, int]:
+        """The fixed model-variant switches (see `__init__`); absent ones are automatic."""
+        return dict(self._model_variants)
 
     @property
     def n_oxides(self) -> int:
@@ -482,6 +558,9 @@ class MAGEMin:
         if not result_ptr:
             raise MAGEMinComputeError(f"MAGEMin_ComputeEquilibrium failed for P={P}, T={T}")
         _lib.check_version(result_ptr.contents)
+        # The reference state of the solution-phase evaluation calls, and their default gamma.
+        gamma_ptr = result_ptr.contents.gamma
+        self._last_gamma = tuple(gamma_ptr[i] for i in range(self._n_oxides))
         final_newton_system = None
         if store_kkt:
             kkt_ptr = self._lib.MAGEMin_GetFinalNewtonSystem(self._handle)
@@ -517,6 +596,263 @@ class MAGEMin:
                     stacklevel=2,
                 )
         return result
+
+    def _solution_phase_size(self, name: str) -> tuple[int, int]:
+        """Return `(n_em, n_xeos)` of solution phase `name`, validating the name.
+
+        Raises:
+            MAGEMinClosedHandleError: If this instance has been closed.
+            MAGEMinComputeError: If `name` is not one of `solution_phase_names`.
+        """
+        if self._closed:
+            raise MAGEMinClosedHandleError("MAGEMin instance is closed")
+        if name not in self._solution_phase_names:
+            raise MAGEMinComputeError(
+                f"unknown solution phase {name!r} for database {self._database!r}; expected one "
+                f"of {self._solution_phase_names} (raw model names: see base_phase_name)"
+            )
+        if name not in self._solution_phase_sizes:
+            n_em, n_xeos = ctypes.c_int(), ctypes.c_int()
+            self._lib.MAGEMin_SolutionPhaseSize(self._handle, name.encode(), n_em, n_xeos)
+            self._solution_phase_sizes[name] = (n_em.value, n_xeos.value)
+        return self._solution_phase_sizes[name]
+
+    def _check_evaluation_state(self) -> None:
+        """Raise unless the solution-phase evaluation calls can run on this instance."""
+        if self._database in _SB_DATABASES:
+            raise MAGEMinComputeError(
+                "solution-phase evaluation needs a THERMOCALC-type database, not "
+                f"{self._database!r}"
+            )
+        if self._last_gamma is None:
+            raise MAGEMinComputeError(_SOLUTION_PHASE_ERRORS[-2])
+
+    def solution_phase_info(self, name: str) -> SolutionPhaseInfo:
+        """Return the end-member and compositional-variable names of a solution phase.
+
+        Args:
+            name: Raw solution-model name, one of `solution_phase_names` (e.g.
+                `"g"`; see `magemin.base_phase_name` for solvus names such as
+                `"pl"`).
+
+        Returns:
+            The names, in the order every solution-phase evaluation method uses.
+
+        Raises:
+            MAGEMinClosedHandleError: If this instance has been closed.
+            MAGEMinComputeError: If `name` is unknown, or no `compute()` has run
+                on this instance yet (MAGEMin sets the names up during the first
+                one).
+        """
+        n_em, n_xeos = self._solution_phase_size(name)
+        if self._last_gamma is None:
+            raise MAGEMinComputeError(_SOLUTION_PHASE_ERRORS[-2])
+        em = self._lib.MAGEMin_SolutionPhaseEndmemberNames(self._handle, name.encode())
+        cv = self._lib.MAGEMin_SolutionPhaseVariableNames(self._handle, name.encode())
+        return SolutionPhaseInfo(
+            name=name,
+            endmember_names=tuple(em[i].decode() for i in range(n_em)) if em else (),
+            variable_names=tuple(cv[i].decode() for i in range(n_xeos)) if cv else (),
+        )
+
+    def evaluate_solution_phase(self, name: str, p: Sequence[float]) -> SolutionPhaseEvaluation:
+        """Evaluate the Gibbs energy of a solution phase at given end-member fractions.
+
+        Uses the state of the last `compute()` on this instance: its P, T and
+        the end-member reference energies of every solution phase, including
+        suppressed ones. The computed result itself is not modified.
+
+        Args:
+            name: Raw solution-model name, one of `solution_phase_names`.
+            p: End-member fractions, in `solution_phase_info(name).endmember_names`
+                order.
+
+        Returns:
+            The phase's Gibbs energy, compositional variables and composition.
+
+        Raises:
+            MAGEMinClosedHandleError: If this instance has been closed.
+            MAGEMinComputeError: If `name` is unknown, `p` has the wrong length,
+                the database is not THERMOCALC-type (`"sb"`-family), or no
+                `compute()` has run on this instance yet.
+        """
+        n_em, n_xeos = self._solution_phase_size(name)
+        if len(p) != n_em:
+            raise MAGEMinComputeError(
+                f"p must give {n_em} end-member fractions for {name!r}, got {len(p)}"
+            )
+        self._check_evaluation_state()
+        G = ctypes.c_double()
+        xeos = (ctypes.c_double * n_xeos)()
+        comp = (ctypes.c_double * self._n_oxides)()
+        sf_ok = ctypes.c_int()
+        rc = self._lib.MAGEMin_EvaluateSolutionPhase(
+            self._handle,
+            name.encode(),
+            (ctypes.c_double * n_em)(*map(float, p)),
+            n_em,
+            G,
+            xeos,
+            comp,
+            sf_ok,
+        )
+        if rc != 0:
+            raise MAGEMinComputeError(
+                f"MAGEMin_EvaluateSolutionPhase failed for {name!r}: "
+                f"{_SOLUTION_PHASE_ERRORS.get(rc, f'error {rc}')}"
+            )
+        return SolutionPhaseEvaluation(
+            name=name, G=G.value, xeos=tuple(xeos), comp=tuple(comp), sf_ok=bool(sf_ok.value)
+        )
+
+    def minimize_solution_phase(
+        self,
+        name: str,
+        xeos0: Sequence[float],
+        gamma: Sequence[float] | None = None,
+    ) -> SolutionPhaseMinimum:
+        """Minimise one solution phase against a chemical-potential hyperplane.
+
+        A local (NLopt) minimisation of `G - sum(comp * gamma)` over the phase's
+        full compositional bounds, starting from `xeos0`, at the P, T of the last
+        `compute()` on this instance (see `evaluate_solution_phase`). With
+        `gamma` from an equilibrium in which the phase is stable, `df` is about
+        zero at its stable composition; with `gamma` from one in which it is
+        suppressed, `-df` is its driving force for that start. The problem can
+        have several local minima -- see `max_driving_force` for a multi-start
+        search.
+
+        Args:
+            name: Raw solution-model name, one of `solution_phase_names`.
+            xeos0: Starting compositional variables, in
+                `solution_phase_info(name).variable_names` order. A start
+                outside the phase's bounds fails with `status == -2`.
+            gamma: Chemical potentials, in the units and order of
+                `EquilibriumResult.gamma`. Defaults to the `gamma` of the last
+                `compute()` on this instance.
+
+        Returns:
+            The minimum; check `status`/`converged` before using it.
+
+        Raises:
+            MAGEMinClosedHandleError: If this instance has been closed.
+            MAGEMinComputeError: If `name` is unknown, `xeos0`/`gamma` has the
+                wrong length, the database is not THERMOCALC-type, or no
+                `compute()` has run on this instance yet.
+        """
+        n_em, n_xeos = self._solution_phase_size(name)
+        self._check_evaluation_state()
+        if gamma is None:
+            gamma = self._last_gamma
+        if len(gamma) != self._n_oxides:
+            raise MAGEMinComputeError(
+                f"gamma must give {self._n_oxides} values ({', '.join(self._oxide_names)}), "
+                f"got {len(gamma)}"
+            )
+        if len(xeos0) != n_xeos:
+            raise MAGEMinComputeError(
+                f"xeos0 must give {n_xeos} compositional variables for {name!r}, got {len(xeos0)}"
+            )
+        df = ctypes.c_double()
+        xeos = (ctypes.c_double * n_xeos)()
+        p = (ctypes.c_double * n_em)()
+        comp = (ctypes.c_double * self._n_oxides)()
+        status = ctypes.c_int()
+        rc = self._lib.MAGEMin_MinimizeSolutionPhase(
+            self._handle,
+            name.encode(),
+            (ctypes.c_double * self._n_oxides)(*map(float, gamma)),
+            self._n_oxides,
+            (ctypes.c_double * n_xeos)(*map(float, xeos0)),
+            n_xeos,
+            df,
+            xeos,
+            p,
+            comp,
+            status,
+        )
+        if rc != 0:
+            raise MAGEMinComputeError(
+                f"MAGEMin_MinimizeSolutionPhase failed for {name!r}: "
+                f"{_SOLUTION_PHASE_ERRORS.get(rc, f'error {rc}')}"
+            )
+        return SolutionPhaseMinimum(
+            name=name,
+            df=df.value,
+            xeos=tuple(xeos),
+            p=tuple(p),
+            comp=tuple(comp),
+            status=status.value,
+        )
+
+    def max_driving_force(
+        self,
+        name: str,
+        gamma: Sequence[float] | None = None,
+        *,
+        starts: int | Sequence[Sequence[float]] = 3,
+    ) -> SolutionPhaseMinimum:
+        """Find the maximum driving force of a solution phase (multi-start minimisation).
+
+        Runs `minimize_solution_phase` from several starting points and returns
+        the lowest `df`, i.e. the parallel-tangent composition. Typical use: the
+        nucleation driving force of a phase in an overstepped rock -- compute the
+        equilibrium with that phase in `suppress_phases`, then call this with
+        the default `gamma`. Fix `model_variants` in the constructor so that the
+        suppressed and unsuppressed runs use the same solution models.
+
+        Args:
+            name: Raw solution-model name, one of `solution_phase_names`.
+            gamma: As for `minimize_solution_phase`; defaults to the `gamma` of
+                the last `compute()` on this instance.
+            starts: Either the number of x-eos values per compositional variable
+                of a regular start grid over `[0.15, 0.85]` (`3`, the default,
+                gives `0.15, 0.5, 0.85`; the grid has `starts ** n_xeos` points,
+                at most 100000), or an explicit sequence of `xeos0` vectors.
+                Starts that fail (outside the phase's bounds) or end with
+                NaN (invalid site fractions) are skipped.
+
+        Returns:
+            The minimum with the lowest `df` among the converged starts (or,
+            failing that, among those that stopped at a limit); its
+            `driving_force` is `-df`. For an energy per oxygen, divide by the
+            formula unit's oxygens (e.g. `-df * 1000 / 12` J/mol O for garnet).
+
+        Raises:
+            MAGEMinClosedHandleError: If this instance has been closed.
+            MAGEMinComputeError: As for `minimize_solution_phase`, or if no start
+                gave a usable minimum.
+            ValueError: If `starts` is not a positive int or the grid is too large.
+        """
+        _, n_xeos = self._solution_phase_size(name)
+        if isinstance(starts, int):
+            if starts < 1:
+                raise ValueError(f"starts must be a positive int, got {starts!r}")
+            if starts**n_xeos > _MAX_GRID_STARTS:
+                raise ValueError(
+                    f"a grid of {starts} values per variable gives {starts}**{n_xeos} starts for "
+                    f"{name!r} (limit {_MAX_GRID_STARTS}); use fewer, or pass explicit starts"
+                )
+            levels = (
+                (0.5,)
+                if starts == 1
+                else tuple(0.15 + 0.7 * i / (starts - 1) for i in range(starts))
+            )
+            start_points: Sequence[Sequence[float]] = list(itertools.product(levels, repeat=n_xeos))
+        else:
+            start_points = starts
+        best: SolutionPhaseMinimum | None = None
+        for xeos0 in start_points:
+            minimum = self.minimize_solution_phase(name, xeos0, gamma)
+            if minimum.status <= 0 or not math.isfinite(minimum.df):
+                continue
+            if best is None or (not minimum.converged, minimum.df) < (not best.converged, best.df):
+                best = minimum
+        if best is None:
+            raise MAGEMinComputeError(
+                f"no start of {name!r} gave a usable minimum ({len(start_points)} tried)"
+            )
+        return best
 
     def close(self) -> None:
         """Free the underlying MAGEMin handle. Safe to call more than once."""
@@ -585,6 +921,7 @@ def multi_point_minimization(
     mu_fix: Sequence[str] = (),
     seismic_scheme: Literal["VRH", "HS"] = "VRH",
     seismic_weight: float = 0.5,
+    model_variants: int | Mapping[str, int] | None = None,
     max_workers: int | None = None,
 ) -> list[EquilibriumResult]:
     """Compute equilibrium at many (P, T, bulk) points in parallel.
@@ -610,6 +947,8 @@ def multi_point_minimization(
             see `MAGEMin.__init__`.
         seismic_weight: Passed through to each worker's `MAGEMin` instance;
             see `MAGEMin.__init__`.
+        model_variants: Passed through to each worker's `MAGEMin` instance;
+            see `MAGEMin.__init__`.
         max_workers: Number of worker threads; defaults to
             `min(len(points), os.cpu_count())`.
 
@@ -633,6 +972,7 @@ def multi_point_minimization(
             mu_fix=mu_fix,
             seismic_scheme=seismic_scheme,
             seismic_weight=seismic_weight,
+            model_variants=model_variants,
         ) as mg:
             return [
                 (

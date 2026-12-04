@@ -286,10 +286,16 @@ def _cache_candidate_paths() -> list[Path]:
     ]
 
 
-# The phase-suppression/solver/buffer/phase-name/final-Newton/mu-fix/seismic part of
-# MAGEMin_api.h, absent from older libMAGEMin builds -- checked on load so an old library fails
-# clearly instead of mid-call.
+# The phase-suppression/solver/buffer/phase-name/final-Newton/mu-fix/seismic/model-variant/
+# solution-phase-evaluation part of MAGEMin_api.h, absent from older libMAGEMin builds -- checked
+# on load so an old library fails clearly instead of mid-call.
 _REQUIRED_API = (
+    "MAGEMin_SetModelVariant",
+    "MAGEMin_SolutionPhaseSize",
+    "MAGEMin_SolutionPhaseEndmemberNames",
+    "MAGEMin_SolutionPhaseVariableNames",
+    "MAGEMin_EvaluateSolutionPhase",
+    "MAGEMin_MinimizeSolutionPhase",
     "MAGEMin_InitMuFix",
     "MAGEMin_NMuFix",
     "MAGEMin_SetMuFix",
@@ -308,13 +314,18 @@ _REQUIRED_API = (
 )
 
 
+def _min_version_str() -> str:
+    return ".".join(str(part) for part in MIN_MAGEMIN_VERSION)
+
+
 def _load(path: str | Path) -> ctypes.CDLL:
     lib = ctypes.CDLL(str(path))
     missing = [name for name in _REQUIRED_API if not hasattr(lib, name)]
     if missing:
         raise MAGEMinLibraryNotFoundError(
             f"{path} lacks the MAGEMin C API this package needs (missing {', '.join(missing)}); "
-            "it is too old -- install a newer MAGEMin (>= 2.0.9) with `magemin-install`."
+            f"it is too old -- install a newer MAGEMin (>= {_min_version_str()}) with "
+            "`magemin-install`."
         )
 
     handle_p = ctypes.POINTER(MAGEMin_Handle)
@@ -363,6 +374,41 @@ def _load(path: str | Path) -> ctypes.CDLL:
     lib.MAGEMin_NPurePhases.restype = ctypes.c_int
     lib.MAGEMin_PurePhaseNames.argtypes = [handle_p]
     lib.MAGEMin_PurePhaseNames.restype = ctypes.POINTER(ctypes.c_char_p)
+    double_p = ctypes.POINTER(ctypes.c_double)
+    int_p = ctypes.POINTER(ctypes.c_int)
+    lib.MAGEMin_SetModelVariant.argtypes = [handle_p, ctypes.c_char_p, ctypes.c_int]
+    lib.MAGEMin_SetModelVariant.restype = ctypes.c_int
+    lib.MAGEMin_SolutionPhaseSize.argtypes = [handle_p, ctypes.c_char_p, int_p, int_p]
+    lib.MAGEMin_SolutionPhaseSize.restype = ctypes.c_int
+    lib.MAGEMin_SolutionPhaseEndmemberNames.argtypes = [handle_p, ctypes.c_char_p]
+    lib.MAGEMin_SolutionPhaseEndmemberNames.restype = ctypes.POINTER(ctypes.c_char_p)
+    lib.MAGEMin_SolutionPhaseVariableNames.argtypes = [handle_p, ctypes.c_char_p]
+    lib.MAGEMin_SolutionPhaseVariableNames.restype = ctypes.POINTER(ctypes.c_char_p)
+    lib.MAGEMin_EvaluateSolutionPhase.argtypes = [
+        handle_p,
+        ctypes.c_char_p,
+        double_p,
+        ctypes.c_int,
+        double_p,
+        double_p,
+        double_p,
+        int_p,
+    ]
+    lib.MAGEMin_EvaluateSolutionPhase.restype = ctypes.c_int
+    lib.MAGEMin_MinimizeSolutionPhase.argtypes = [
+        handle_p,
+        ctypes.c_char_p,
+        double_p,
+        ctypes.c_int,
+        double_p,
+        ctypes.c_int,
+        double_p,
+        double_p,
+        double_p,
+        double_p,
+        int_p,
+    ]
+    lib.MAGEMin_MinimizeSolutionPhase.restype = ctypes.c_int
     lib.MAGEMin_ComputeEquilibrium.argtypes = [
         handle_p,
         ctypes.c_double,
@@ -424,9 +470,10 @@ _version_checked = False
 def check_version(result: StbSystem) -> None:
     """Raise if the loaded library is older than `MIN_MAGEMIN_VERSION`.
 
-    The C API is the same since 2.0.8, so `_REQUIRED_API` cannot tell releases apart, but the
-    phase struct layout mirrored above (`V_fu`) is 2.0.9's. `MAGEMin_ver` is ``stb_system``'s
-    first field, so it reads correctly under either layout. Checked on the first result only.
+    `_load` already rejects a library missing any `_REQUIRED_API` symbol, which covers every
+    release before 2.1.1; this also rejects a source build that has the symbols but reports an
+    older version. `MAGEMin_ver` is ``stb_system``'s first field, so it reads correctly under any
+    struct layout. Checked on the first result only.
 
     Args:
         result: A ``stb_system`` just returned by ``MAGEMin_ComputeEquilibrium``.
@@ -440,7 +487,7 @@ def check_version(result: StbSystem) -> None:
     reported = (result.MAGEMin_ver or b"").decode(errors="replace")
     match = _VERSION_RE.search(reported)
     if match and tuple(int(part) for part in match.groups()) < MIN_MAGEMIN_VERSION:
-        required = ".".join(str(part) for part in MIN_MAGEMIN_VERSION)
+        required = _min_version_str()
         raise MAGEMinLibraryNotFoundError(
             f"The loaded libMAGEMin reports version {reported!r}, but this package requires "
             f"MAGEMin >= {required}; install it with `magemin-install`."

@@ -496,6 +496,100 @@ _PURE_PHASE_PROPERTIES = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class SolutionPhaseInfo:
+    """End-member and compositional-variable names of one solution-phase model.
+
+    Returned by `MAGEMin.solution_phase_info`. Gives the order of
+    `SolutionPhaseEvaluation.xeos`, `SolutionPhaseMinimum.p`/`.xeos` and of the
+    `p`/`xeos0` arguments of `MAGEMin.evaluate_solution_phase`/
+    `MAGEMin.minimize_solution_phase`.
+
+    Attributes:
+        name: The solution-model name (e.g. `"g"`), as in
+            `MAGEMin.solution_phase_names`.
+        endmember_names: End-member names (e.g. `("py", "alm", "spss", "gr",
+            "kho")` for `mp`'s garnet), length `n_em`.
+        variable_names: Compositional-variable (x-eos) names (e.g. `("x", "z",
+            "m", "f")`), length `n_xeos`.
+    """
+
+    name: str
+    endmember_names: tuple[str, ...]
+    variable_names: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SolutionPhaseEvaluation:
+    """Gibbs energy of a solution phase at a given end-member composition.
+
+    Returned by `MAGEMin.evaluate_solution_phase`, at the P, T of the last
+    `compute()` on the same instance.
+
+    Attributes:
+        name: The solution-model name.
+        G: Absolute Gibbs energy, kJ per mole of the phase formula unit (as
+            defined by its end-members, e.g. 12 oxygens for garnet).
+        xeos: Compositional variables corresponding to the end-member
+            fractions, in `SolutionPhaseInfo.variable_names` order.
+        comp: Composition, moles of oxides per formula unit, in
+            `MAGEMin.oxide_names` order.
+        sf_ok: Whether all site fractions are valid (non-negative).
+    """
+
+    name: str
+    G: float
+    xeos: tuple[float, ...]
+    comp: tuple[float, ...]
+    sf_ok: bool
+
+
+@dataclass(frozen=True, slots=True)
+class SolutionPhaseMinimum:
+    """A solution phase minimised against a chemical-potential hyperplane.
+
+    Returned by `MAGEMin.minimize_solution_phase` and
+    `MAGEMin.max_driving_force`: the composition at which the phase lies
+    furthest below (or least above) the hyperplane `gamma`.
+
+    Attributes:
+        name: The solution-model name.
+        df: `G - sum(comp * gamma)` at the minimum, kJ per mole of the phase
+            formula unit. Negative when the phase is supersaturated (would
+            lower the Gibbs energy of the system by forming); about zero at
+            its stable composition when the phase is stable.
+        xeos: Compositional variables at the minimum, in
+            `SolutionPhaseInfo.variable_names` order.
+        p: End-member fractions at the minimum, in
+            `SolutionPhaseInfo.endmember_names` order.
+        comp: Composition at the minimum, moles of oxides per formula unit, in
+            `MAGEMin.oxide_names` order.
+        status: NLopt return code of the local minimisation: `1`-`4` converged
+            (`3` = on the tolerance, the usual case), `5`/`6` stopped at the
+            evaluation/time limit, negative = failed (e.g. `-2` for a
+            starting point outside the phase's compositional bounds, whose
+            other fields are then meaningless). A start inside the bounds but
+            with invalid site fractions can also end with NaN fields.
+    """
+
+    name: str
+    df: float
+    xeos: tuple[float, ...]
+    p: tuple[float, ...]
+    comp: tuple[float, ...]
+    status: int
+
+    @property
+    def driving_force(self) -> float:
+        """Driving force `-df` (kJ/mol formula unit); positive if the phase would form."""
+        return -self.df
+
+    @property
+    def converged(self) -> bool:
+        """Whether the local minimisation converged (`status` 1-4)."""
+        return 1 <= self.status <= 4
+
+
 def _clean_mu_fix_phases(
     pure_phases: tuple[PurePhase, ...],
     ph: tuple[str, ...],
