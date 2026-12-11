@@ -8,7 +8,6 @@ from magemin import bulk_rocks
 from magemin._download import default_cache_dir, install
 from magemin._solvus import base_phase_name, solvus_name
 from magemin.core import MAGEMin, Point, multi_point_minimization
-from magemin.diagrams import DiagramCell, DiagramPoint, PhaseDiagram
 from magemin.errors import (
     BulkCompositionError,
     MAGEMinClosedHandleError,
@@ -17,10 +16,10 @@ from magemin.errors import (
     MAGEMinError,
     MAGEMinInitError,
     MAGEMinLibraryNotFoundError,
-    MAGEMinMeshError,
     MAGEMinPlottingError,
 )
-from magemin.pseudosection import MeshPoint, Pseudosection
+from magemin.isopleth import ContourLine, Contours, Isopleth
+from magemin.pseudosection import Boundary, Field, Pseudosection, Quality, Style
 from magemin.results import (
     EquilibriumResult,
     FinalNewtonSystem,
@@ -36,11 +35,14 @@ __all__ = [
     "MAGEMin",
     "Point",
     "multi_point_minimization",
-    "PhaseDiagram",
-    "DiagramPoint",
-    "DiagramCell",
     "Pseudosection",
-    "MeshPoint",
+    "Field",
+    "Boundary",
+    "Isopleth",
+    "Contours",
+    "ContourLine",
+    "Quality",
+    "Style",
     "bulk_rocks",
     "solvus_name",
     "base_phase_name",
@@ -62,5 +64,4 @@ __all__ = [
     "MAGEMinClosedHandleError",
     "MAGEMinDownloadError",
     "MAGEMinPlottingError",
-    "MAGEMinMeshError",
 ]

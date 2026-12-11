@@ -33,10 +33,36 @@ def ig(require_library: None) -> Iterator[MAGEMin]:
 
 
 @pytest.fixture(scope="session")
-def matplotlib_available() -> bool:
-    """Whether the optional `matplotlib` dependency is installed."""
+def section_available() -> bool:
+    """Whether the parts of the `plot` extra that build a pseudosection are installed.
+
+    Without matplotlib, which doesn't load under the sanitizers' preloaded ASan.
+    """
+    try:
+        import numpy  # noqa: F401
+        import scipy  # noqa: F401
+        import shapely  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+@pytest.fixture
+def require_section(section_available: bool) -> None:
+    """Skip a test if a pseudosection can't be built."""
+    if not section_available:
+        pytest.skip("run `uv sync --group dev` or `pip install magemin[plot]`")
+
+
+@pytest.fixture(scope="session")
+def plot_available() -> bool:
+    """Whether the optional `plot` extra is installed."""
     try:
         import matplotlib
+        import numpy  # noqa: F401
+        import plotly  # noqa: F401
+        import scipy  # noqa: F401
+        import shapely  # noqa: F401
     except ImportError:
         return False
     matplotlib.use("Agg")  # headless backend, before any pyplot import
@@ -44,29 +70,7 @@ def matplotlib_available() -> bool:
 
 
 @pytest.fixture
-def require_matplotlib(matplotlib_available: bool) -> None:
-    """Skip a test if matplotlib isn't installed."""
-    if not matplotlib_available:
-        pytest.skip(
-            "matplotlib not installed; run `uv sync --group dev` or `pip install magemin[plot]`"
-        )
-
-
-@pytest.fixture(scope="session")
-def mesh_available() -> bool:
-    """Whether the optional `numpy`/`scipy` dependencies are installed."""
-    try:
-        import numpy  # noqa: F401
-        import scipy  # noqa: F401
-    except ImportError:
-        return False
-    return True
-
-
-@pytest.fixture
-def require_mesh(mesh_available: bool) -> None:
-    """Skip a test if numpy/scipy aren't installed."""
-    if not mesh_available:
-        pytest.skip(
-            "numpy/scipy not installed; run `uv sync --group dev` or `pip install magemin[mesh]`"
-        )
+def require_plot(plot_available: bool) -> None:
+    """Skip a test if the `plot` extra isn't installed."""
+    if not plot_available:
+        pytest.skip("run `uv sync --group dev` or `pip install magemin[plot]`")

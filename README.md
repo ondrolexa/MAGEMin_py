@@ -85,31 +85,17 @@ points = [Point(P=p, T=t, bulk=bulk_rocks.KLB1_IG) for p, t in [(5, 700), (10, 9
 results = multi_point_minimization("ig", points)
 ```
 
-Want a pseudosection diagrams? For adaptively refined PT/PX/TX phase diagrams
-(`pip install magemin[plot]` for plotting):
-
-```python
-from magemin import PhaseDiagram
-
-diagram = PhaseDiagram.pt(
-    "ig", P=(2, 20), T=(700, 1300), bulk=bulk_rocks.KLB1_IG, initial_resolution=4, refine=3
-)
-diagram.show()
-```
-
-Or the same idea on a Delaunay mesh instead of a quadtree grid
-(`pip install magemin[mesh]` for `numpy`/`scipy`):
+For P-T, P-X and T-X pseudosections with solved boundaries (`pip install magemin[plot]`):
 
 ```python
 from magemin import Pseudosection
 
-mesh = Pseudosection.pt(
-    "ig", P=(2, 20), T=(700, 1300), bulk=bulk_rocks.KLB1_IG, initial_resolution=4, refine=3
-)
-mesh.show()
+ps = Pseudosection.pt("mp", P=(6, 12), T=(450, 700), bulk=bulk_rocks.FPWM_PELITE_MP)
+ps.show()  # or ps.show(interactive=True) to explore it in a web browser
+ps.save("pelite.pdf")  # .pdf, .svg, .png or .html
 ```
 
-Oxygen buffers, phase suppression, and light-weight output (see the [usage guide](https://github.com/ondrolexa/MAGEMin_py/blob/main/docs/usage.md) for the full
+Oxygen buffers, phase suppression, and light-weight output (see the [usage guide](https://github.com/ondrolexa/MAGEMin_py/blob/main/docs/usage/index.md) for the full
 walkthrough):
 
 ```python
@@ -164,7 +150,7 @@ libnlopt-dev` on Debian/Ubuntu). See the [installation guide](https://github.com
 ### Documentation site
 
 Full documentation (installation, usage examples, and a detailed API reference for every public
-class/function/dataclass field) is built with [MkDocs](https://www.mkdocs.org/) +
+class/function/dataclass field) is built with [MkDocs NG](https://mkdocs-ng.org/) +
 [mkdocstrings](https://mkdocstrings.github.io/):
 
 ```sh

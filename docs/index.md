@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # magemin
 
 Python interface to [MAGEMin](https://github.com/ComputationalThermodynamics/MAGEMin), a C
@@ -23,10 +28,8 @@ Concretely, this means `magemin`:
   as plain Python data, rather than binding MAGEMin's internal composition-lookup functions.
 - Parallelizes [`multi_point_minimization()`][magemin.core.multi_point_minimization] with a plain
   Python thread pool (one MAGEMin handle per worker thread) instead of MPI.
-- Builds adaptively refined PT/PX/TX pseudosections two ways:
-  [`PhaseDiagram`][magemin.diagrams.PhaseDiagram] (a quadtree grid, filled-region plotting) and
-  [`Pseudosection`][magemin.pseudosection.Pseudosection] (a Delaunay mesh, scatter plotting;
-  needs the optional `mesh` extra).
+- Builds P-T, P-X and T-X [`Pseudosection`][magemin.pseudosection.Pseudosection]s with solved
+  boundaries, as publication figures or interactive web pages (needs the optional `plot` extra).
 
 See [Scope and limitations](#scope-and-limitations) for what this means you *can't* do (yet).
 
@@ -61,19 +64,18 @@ result = mg.compute(P=8, T=800, bulk=bulk_rocks.KLB1_IG, suppress_phases=["spl"]
 result = mg.compute(P=8, T=800, bulk=bulk_rocks.KLB1_IG, light=True)
 ```
 
-Adaptively refined PT/PX/TX pseudosections (`pip install magemin[plot]` for plotting):
+Pseudosections (`pip install magemin[plot]`):
 
 ```python
-from magemin import PhaseDiagram
+from magemin import Pseudosection
 
-diagram = PhaseDiagram.pt(
-    "ig", P=(2, 20), T=(700, 1300), bulk=bulk_rocks.KLB1_IG, initial_resolution=4, refine=3
-)
-diagram.show()
+ps = Pseudosection.pt("mp", P=(6, 12), T=(450, 700), bulk=bulk_rocks.FPWM_PELITE_MP)
+ps.show()  # or ps.show(interactive=True) to explore it in a web browser
+ps.save("pelite.pdf")
 ```
 
-See [Installation](installation.md) to get set up, [Usage](usage.md) for the full walkthrough
-(custom compositions, multi-point parallel runs, `Pseudosection`'s Delaunay-mesh alternative,
+See [Installation](installation.md) to get set up, [Usage](usage/index.md) for the full walkthrough
+(custom compositions, multi-point parallel runs, pseudosections,
 inspecting individual phases), and the [pseudosection tutorial](tutorial_pseudosection.md) for a
 worked example end to end.
 

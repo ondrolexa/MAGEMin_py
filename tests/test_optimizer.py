@@ -6,7 +6,7 @@ keyword) and MAGEMin_SetFinalNewtonStep.
 
 import pytest
 
-from magemin import MAGEMin, PhaseDiagram, Point, bulk_rocks, multi_point_minimization
+from magemin import MAGEMin, Point, Pseudosection, bulk_rocks, multi_point_minimization
 from magemin.errors import MAGEMinInitError
 
 # The MAGEMin README's own nullspace-optimizer example: a CMAS + SiO2 system, below FMAS.
@@ -86,17 +86,19 @@ def test_multi_point_minimization_threads_options(require_library: None) -> None
     assert result.g == expected.g
 
 
-def test_phase_diagram_keeps_options_across_refine(require_library: None) -> None:
-    diagram = PhaseDiagram.pt(
+def test_pseudosection_keeps_options_across_rebuild(
+    require_library: None, require_section: None
+) -> None:
+    section = Pseudosection.pt(
         "ig",
-        P=(10.0, 20.0),
-        T=(1100.0, 1300.0),
+        P=(10.0, 11.0),
+        T=(1100.0, 1120.0),
         bulk=bulk_rocks.KLB1_IG,
-        initial_resolution=1,
+        quality="draft",
         solver=0,
         optimizer=1,
         final_newton_step=False,
     )
-    refined = diagram.refine()
-    for d in (diagram, refined):
-        assert (d.optimizer, d.final_newton_step) == (1, False)
+    rebuilt = section.rebuild(merge=["spl"])
+    for s in (section, rebuilt):
+        assert (s.options["optimizer"], s.options["final_newton_step"]) == (1, False)

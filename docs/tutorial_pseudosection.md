@@ -1,10 +1,15 @@
-# Tutorial: building a metapelite PT pseudosection
+---
+hide:
+  - navigation
+---
 
-This walks through building a real PT pseudosection step by step, using the `mp` (metapelite,
+# Tutorial: building a metapelite pseudosection
+
+This walks through building a real P-T pseudosection step by step, using the `mp` (metapelite,
 White et al. 2014) database, a specific bulk composition, and one solution phase suppressed. By
 the end you'll have reproduced the figure at the bottom of this page.
 
-Requires the optional `matplotlib` extra for the final plotting step:
+Pseudosections need the optional `plot` extra:
 
 ```sh
 pip install magemin[plot]
@@ -50,7 +55,7 @@ bulk = [
 ]
 ```
 
-A plain list like this works with `compute()`/`PhaseDiagram` as long as you also pass
+A plain list like this works with `compute()`/`Pseudosection` as long as you also pass
 `sys_in="mol"` -- there's no need to wrap it in a `BulkRock` (that's just a convenience for
 predefined, named compositions; see [Predefined bulk rocks](api/bulk_rocks.md)).
 
@@ -82,126 +87,133 @@ with MAGEMin("mp") as mg:
 With `ilm` suppressed, `ilmm` (the other ilmenite-group model) takes its place -- some databases
 hard-code a single default variant for a near-degenerate phase-model pair like this one, so
 `ilmm`'s pseudocompounds are only ever generated once something is being suppressed at all (see
-[Suppressing phases](usage.md#suppressing-phases) for the mechanism). Without any
+[Suppressing phases](usage/constraints.md#suppressing-phases) for the mechanism). Without any
 `suppress_phases`, `ilmm` can never appear regardless of P/T/bulk.
 
 ## 4. Build the pseudosection
 
-[`PhaseDiagram.pt`][magemin.diagrams.PhaseDiagram.pt] takes it from here: a pressure range, a
-temperature range, the same bulk/`sys_in`/`suppress_phases` arguments as `compute()`, and two knobs
-controlling the adaptive mesh refinement --  `initial_resolution` (the starting grid is
-`2 ** initial_resolution` cells per axis) and `refine` (how many further refinement rounds beyond
-`initial_resolution` a cell can be subdivided through before being left as an unresolved boundary
-cell). Higher `refine` sharpens reaction-line detail at higher compute cost:
+[`Pseudosection.pt`][magemin.pseudosection.Pseudosection.pt] takes it from here: a pressure range,
+a temperature range, and the same bulk, `sys_in` and `suppress_phases` arguments as `compute()`:
 
 ```python
-from magemin import PhaseDiagram
+from magemin import Pseudosection
 
-diagram = PhaseDiagram.pt(
+ps = Pseudosection.pt(
     "mp",
     P=(5, 12),
     T=(600, 720),
     bulk=bulk,
     sys_in="mol",
     suppress_phases=["ilm"],
-    initial_resolution=3,
-    refine=4,
 )
-
-print(len(diagram.points), "points computed")
-print(len(diagram.cells), "mesh cells")
-print(len({c.assemblage for c in diagram.cells if c.resolved}), "distinct stable assemblages")
+print(ps)
 ```
 
 ```
-4235 points computed
-3331 mesh cells
-27 distinct stable assemblages
+P-T pseudosection (mp)
+  Temperature (°C)     : 600 - 720
+  Pressure (kbar)      : 5 - 12
+  Fields               : 33
+  Distinct assemblages : 33
+  Points computed      : 18584
+  Unexplained breaks   : 0
 ```
 
-This takes roughly a minute on a modern multi-core machine -- `PhaseDiagram.pt` builds on
-[`multi_point_minimization`][magemin.core.multi_point_minimization] internally, so every point
-within a refinement round is computed in parallel automatically; see
-[Many points in parallel](usage.md#many-points-in-parallel) for how that works if you want to tune
-`max_workers`.
+This takes about 20 seconds on a 28-core machine, with up to 8 threads. For a first look pass
+`quality="draft"`; see [Quality and cost](usage/pseudosections.md#quality-and-cost).
 
 ## 5. Plot it
 
 ```python
-fig = diagram.plot()
-fig.savefig("mp_pseudosection.png", dpi=140, bbox_inches="tight")
+ps.save("mp_pseudosection.png")  # or .pdf, .svg
+ps.show()  # the same figure in a window
 ```
 
-![Metapelite PT pseudosection](assets/tutorial_mp_pseudosection.png)
+![Metapelite P-T pseudosection](assets/tutorial_mp_pseudosection.png)
 
-Pressure is on the vertical axis and temperature horizontal (`PhaseDiagram.plot()`'s convention
-for PT diagrams). Each numbered field is one stable phase assemblage -- the number sits at the
-centroid of that field's largest cell, and the legend on the right maps numbers back to full
-assemblage names (deliberately without color swatches, since color means something else here).
-Field color encodes the assemblage's Gibbs-phase-rule variance, `n_components - n_phases + 2`
-(`n_components = 11` for `mp`, shown as `diagram.n_components`) -- read the exact value off the
-colorbar. The hatched bands are cells `PhaseDiagram` couldn't fully resolve at `refine=4`
-(`max_depth=7`); in practice these trace out the reaction lines themselves, most only one or two
-cells wide at this resolution. Pass a larger `refine` to narrow them further (at roughly 2-3x
-runtime per extra level in a diagram this densely subdivided), or `show_unresolved=False` to omit
-them entirely.
-Every visual choice here -- annotation size, legend/colorbar placement, unresolved-cell styling --
-is a `plot()` keyword argument; see [`PhaseDiagram.plot`][magemin.diagrams.PhaseDiagram.plot] for
-the full list.
+Each number is one stable phase assemblage, listed below the section; phases present everywhere
+are stated once. Darker fields hold more phases. Fields too small for their number get it beside
+them, on a short line.
 
 Reading the diagram: garnet (`g`) and biotite (`bi`) are stable throughout this window. Melt
-(`liq`) starts appearing from about 671 °C (the wet solidus is a curve, not a flat line -- its
-exact position shifts with pressure). Staurolite (`st`) occurs in a lower-temperature field
-spanning roughly 5-9.9 kbar, up to about 677 °C. Kyanite (`ky`) is restricted to the higher-
-temperature, melt-bearing part of the diagram (above ~671 °C, roughly 7.2-11.8 kbar), while
-sillimanite (`sill`) occupies the lower-pressure side (up to ~8.1 kbar) across a wider temperature
-range down to about 619 °C -- together tracing the Al2SiO5 polymorph boundary cutting across the
-diagram from lower-left to upper-right. With `ilm` suppressed, `ilmm` is stable across the full
-temperature range but only at the lowest pressures shown, up to about 9.4 kbar.
+(`liq`) appears from about 670 °C on the wet solidus. Staurolite (`st`) occurs at lower
+temperatures, up to about 678 °C and 9.9 kbar. Kyanite (`ky`) is restricted to the high-
+temperature part above about 7.2 kbar, sillimanite (`sill`) to pressures up to about 8.1 kbar.
+With `ilm` suppressed, `ilmm` is stable up to about 9.4 kbar.
 
-## 6. Validating the pseudosection
-
-[`PhaseDiagram.validate()`][magemin.diagrams.PhaseDiagram.validate] checks the same `diagram`
-computed in step 4 for legitimate zero-phase-fraction field boundaries: every pair of nearby
-resolved cells with different assemblages must differ by exactly one phase (the Gibbs-phase-rule
-variance changing by one) or by a polymorph swap (e.g. kyanite/sillimanite).
-"Nearby" bridges one shared unresolved buffer cell, since a real boundary between two resolved
-fields almost always still has one straddling it at this resolution:
+## 6. Explore it interactively
 
 ```python
-print(diagram.validate())
+ps.show(interactive=True)  # opens the page in your web browser
+ps.save("mp_pseudosection.html")  # or keep it, to share
+```
+
+The page is a single file that needs no server. Hovering a field shows its assemblage, and the
+phase buttons beside the plot highlight the fields that contain all selected phases.
+
+## 7. Query it from code
+
+```python
+print(ps.field_at(T=650, P=8).assemblage)
+print([field.number for field in ps.fields_with("g", "sill")])
+result = ps.compute(T=650, P=8)  # the full EquilibriumResult at that point
+print(f"{result.rho:.0f} kg/m3")
 ```
 
 ```
-False
+('H2O', 'bi', 'g', 'ilmm', 'mu', 'pl', 'q', 'st')
+[3, 7, 8, 11, 21, 23]
+2700 kg/m3
 ```
 
-`False` here doesn't mean the diagram is wrong -- it means at `refine=4` (`max_depth=7`) some of
-this reaction network's many nearby invariant points haven't yet been pulled apart enough for both
-sides of every boundary to independently resolve to a clean single- or double-phase (or polymorph
-swap) difference. This is normal, not a bug: real multicomponent reaction networks often stay
-partially unresolved even after substantial refinement -- see
-[`refine()`](usage.md#validating-a-diagram) to push further.
+## 8. Overlay isopleths
 
-## 7. A TX section between two bulk compositions
+An [`Isopleth`][magemin.isopleth.Isopleth] is a definition that any section can draw:
 
-[`PhaseDiagram.tx`][magemin.diagrams.PhaseDiagram.tx] varies temperature against `X`, a bulk-
-composition interpolation fraction between two end-members, at a fixed pressure -- useful for
-seeing how the mineralogy of a rock changes along a compositional trend (e.g. a metasediment
-mixing line) rather than along a P-T path. Two new bulk compositions, again in mol and `mp`'s
-oxide order:
+```python
+from magemin import Isopleth
+
+isopleths = [
+    Isopleth("g", "mode_vol", n=5),  # garnet volume fraction
+    Isopleth("g", "em:gr", value=[0.04, 0.08], linestyle="--"),  # grossular content
+    Isopleth("mu", "apfu:Si", between=(3.1, 3.15)),  # a range of Si in white mica
+]
+ps.save("mp_isopleths.png", isopleths=isopleths)
+```
+
+![Metapelite P-T pseudosection with isopleths](assets/tutorial_mp_isopleths.png)
+
+`n` asks for about that many contours at round values, `value` for the given ones, and `between`
+shades a range. See [Isopleths](usage/isopleths.md) for all quantities.
+
+## 9. Check it
+
+[`validate()`][magemin.pseudosection.Pseudosection.validate] is `True` when every pair of
+neighbouring fields differs by one phase or a polymorph (or the model itself jumps there):
+
+```python
+print(ps.validate())
+```
+
+```
+True
+```
+
+If it is `False`, `ps.report` says why; see
+[How far to trust it](usage/pseudosections.md#how-far-to-trust-it).
+
+## 10. A T-X section between two bulk compositions
+
+[`Pseudosection.tx`][magemin.pseudosection.Pseudosection.tx] varies temperature against `X`, a
+bulk-composition interpolation fraction between two end-members, at a fixed pressure -- useful
+for seeing how the mineralogy of a rock changes along a compositional trend. Two new bulk
+compositions, again in mol and `mp`'s oxide order:
 
 ```python
 bulk_a = [68.5281, 11.9531, 1.4097, 3.5960, 5.9602, 2.4478, 1.7007, 0.7011, 0.0100, 0.1114, 3.5819]
 bulk_b = [59.4335, 10.3668, 1.2226, 3.1187, 5.1692, 2.1230, 1.4750, 0.6081, 0.2000, 0.0967, 16.1865]
-```
 
-`X=0` is `bulk_a` (more silica-rich, water-poor), `X=1` is `bulk_b` (less silica-rich, markedly
-more hydrous -- 16.2 vs 3.6 mol H2O) -- every intermediate `X` linearly interpolates each oxide
-between them. A section at fixed `P=9` kbar:
-
-```python
-tx = PhaseDiagram.tx(
+tx = Pseudosection.tx(
     "mp",
     P=9,
     T=(600, 720),
@@ -209,33 +221,24 @@ tx = PhaseDiagram.tx(
     bulk_b=bulk_b,
     sys_in="mol",
     suppress_phases=["ilm"],
-    initial_resolution=3,
-    refine=4,
 )
-tx.plot()
+tx.show()
 ```
 
-![Metapelite TX section at 9 kbar](assets/tutorial_mp_tx.png)
+![Metapelite T-X section at 9 kbar](assets/tutorial_mp_tx.png)
 
-18 distinct assemblages resolve here. Melt (`liq`) only appears above about 688 °C at this
-pressure, and spans nearly the entire `X` range there except the water-poorest corner near
-`bulk_a` (`X` below ~0.10) -- consistent with `bulk_b`'s much higher H2O content pushing its wet
-solidus down, so the water-richer compositions start melting at a lower temperature than the
-water-poorer end. With `ilm` suppressed, `ilmm` is confined to the water-richer half of the
-composition range (`X` above ~0.66), stable there across the full temperature range; alkali
-feldspar (`afs`) occupies the opposite corner, a narrow sliver below `X` ~0.07. Kyanite is stable
-across the entire `X` range; sillimanite doesn't appear anywhere in this section. Two narrow
-near-vertical unresolved bands (around 627 °C and 673 °C) mark compositionally-sensitive reactions
-that barely shift in temperature across most of the `X` range, then resolve into the wider fields
-on either side.
+`X=0` is `bulk_a` (silica-rich, water-poor), `X=1` is `bulk_b` (markedly more hydrous). Melt
+appears only above about 688 °C, over nearly the whole range of `X` except the water-poorest
+compositions. `ilmm` is confined to the water-richer part (`X` above about 0.65) and alkali
+feldspar (`afs`) to a sliver at the water-poor end.
 
-## 8. A PX section between the same two compositions
+## 11. A P-X section between the same two compositions
 
-[`PhaseDiagram.px`][magemin.diagrams.PhaseDiagram.px] is the same idea with pressure varying
-instead of temperature, at a fixed `T=700` °C:
+[`Pseudosection.px`][magemin.pseudosection.Pseudosection.px] varies pressure instead, at a fixed
+`T=700` °C:
 
 ```python
-px = PhaseDiagram.px(
+px = Pseudosection.px(
     "mp",
     P=(5, 12),
     T=700,
@@ -243,106 +246,12 @@ px = PhaseDiagram.px(
     bulk_b=bulk_b,
     sys_in="mol",
     suppress_phases=["ilm"],
-    initial_resolution=3,
-    refine=4,
 )
-px.plot()
+px.show()
 ```
 
-![Metapelite PX section at 700 °C](assets/tutorial_mp_px.png)
+![Metapelite P-X section at 700 °C](assets/tutorial_mp_px.png)
 
-26 distinct assemblages resolve here -- the most of any section, since it cuts across the most
-reaction topology at once. Melt (`liq`) is present across the entire pressure and composition
-range at this temperature. Kyanite (`ky`) and sillimanite (`sill`) again mark the Al2SiO5
-polymorph boundary, splitting the diagram into a kyanite-bearing upper part (above ~7.7 kbar) and
-a sillimanite-bearing lower part (up to ~7.7 kbar), each spanning the full `X` range. With `ilm`
-suppressed, `ilmm` is confined to pressures up to about 9.9 kbar, spanning the full `X` range there.
-Alkali feldspar (`afs`), as in the TX section, only stabilizes on the water-poorer side, `X` up to
-about 0.32.
-
-## 9. The same window, the Delaunay-mesh way
-
-[`Pseudosection`][magemin.pseudosection.Pseudosection] is an alternative to `PhaseDiagram`, built
-on the same `MAGEMin`/`multi_point_minimization` machinery but sampling a perturbed hexagonal
-lattice, Delaunay-triangulated, and densified wherever two triangle-adjacent points disagree in a
-way that isn't a legitimate boundary -- instead of `PhaseDiagram`'s axis-aligned quadtree grid.
-It needs the optional `mesh` extra:
-
-```sh
-pip install magemin[mesh]
-```
-
-Same database, bulk, and `suppress_phases` as step 4, with `initial_resolution`/`refine` in the
-same spirit (`refine` here counts densification rounds, not quadtree levels):
-
-```python
-from magemin import Pseudosection
-
-mesh = Pseudosection.pt(
-    "mp",
-    P=(5, 12),
-    T=(600, 720),
-    bulk=bulk,
-    sys_in="mol",
-    suppress_phases=["ilm"],
-    initial_resolution=4,
-    refine=6,
-)
-
-print(len(mesh.points), "points computed")
-print(
-    len({p.assemblage for p in mesh.points if p.assemblage is not None}),
-    "distinct stable assemblages",
-)
-```
-
-```
-707 points computed
-33 distinct stable assemblages
-```
-
-Far fewer points than step 4's quadtree diagram (707 vs. 4235) for a comparable number of distinct
-assemblages (33 vs. 27) -- the hex lattice concentrates points near boundaries directly rather than
-recursively subdividing whole cells, so it reaches a similar picture of the reaction network with
-much less compute, at the cost of a fuzzier, unfilled view between points (see the plot below).
-
-[`Pseudosection.validate()`][magemin.pseudosection.Pseudosection.validate] checks the same
-clean-boundary-or-polymorph-swap criterion as `PhaseDiagram.validate()`, but pairwise over the
-mesh's Delaunay edges directly -- there's no "unresolved cell" to bridge, since every point already
-has a determinate assemblage (or none, on a failed computation):
-
-```python
-print(mesh.validate())
-```
-
-```
-False
-```
-
-As in step 6, `False` doesn't mean anything is wrong -- some of this reaction network's invariant
-points still have Delaunay edges crossing more than one reaction at once at this resolution.
-[`Pseudosection.refine()`][magemin.pseudosection.Pseudosection.refine] continues densifying from
-here, reusing every already-computed point:
-
-```python
-mesh = mesh.refine(refine=4)
-```
-
-[`Pseudosection.plot()`][magemin.pseudosection.Pseudosection.plot] renders a plain scatter instead
-of `PhaseDiagram.plot()`'s filled regions -- one color/marker-shape combination per assemblage, no
-annotation, no colorbar, no unresolved-cell shading:
-
-```python
-fig = mesh.plot()
-fig.savefig("mp_mesh.png", dpi=140, bbox_inches="tight")
-```
-
-![Metapelite PT pseudosection, Delaunay mesh](assets/tutorial_mp_mesh.png)
-
-The same reaction network from step 5's filled diagram is visible here as point density rather
-than filled regions: several diagonal and near-vertical bands of densely clustered, rapidly
-alternating colors trace out the same reactions step 5 rendered as sharp boundary lines, against a
-sparse, uniform scatter everywhere the assemblage stays constant. Reach for `PhaseDiagram` when you
-want a filled, presentation-ready map with variance coloring and a legend; reach for
-`Pseudosection` for a faster, exploratory first look at where a reaction network lives, or when the
-mesh's point-cloud output is more convenient for downstream processing than a quadtree cell list.
+Melt is present across the entire pressure and composition range at this temperature. Kyanite
+and sillimanite split the diagram at about 7.7 kbar. Alkali feldspar stabilizes only on the
+water-poorer side, `X` up to about 0.32.

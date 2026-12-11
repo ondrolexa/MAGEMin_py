@@ -60,18 +60,8 @@ class MAGEMinClosedHandleError(MAGEMinError):
 
 
 class MAGEMinPlottingError(MAGEMinError):
-    """Raised by :meth:`~magemin.diagrams.PhaseDiagram.plot` when matplotlib is unavailable.
+    """Raised when a :class:`~magemin.pseudosection.Pseudosection` lacks a dependency.
 
-    Install the optional ``plot`` extra (``pip install magemin[plot]``) to fix this.
-    """
-
-
-class MAGEMinMeshError(MAGEMinError):
-    """Raised by :class:`~magemin.pseudosection.Pseudosection` when numpy/scipy are unavailable.
-
-    Covers :meth:`~magemin.pseudosection.Pseudosection.pt`,
-    :meth:`~magemin.pseudosection.Pseudosection.px`,
-    :meth:`~magemin.pseudosection.Pseudosection.tx`, and
-    :meth:`~magemin.pseudosection.Pseudosection.refine`. Install the optional ``mesh`` extra
-    (``pip install magemin[mesh]``) to fix this.
+    Building and drawing a section needs the optional ``plot`` extra
+    (``pip install magemin[plot]``).
     """

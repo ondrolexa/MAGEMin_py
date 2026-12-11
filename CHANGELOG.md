@@ -7,6 +7,34 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- `Pseudosection` P-T, P-X and T-X sections with solved boundaries and field polygons:
+  `plot()`, `save()` (PDF, SVG, PNG or interactive HTML), `show(interactive=...)`, `field_at()`,
+  `fields_with()`, `compute()`, `rebuild()`, `quality` presets and `merge`.
+- `Isopleth` overlays on pseudosections: contours or shaded ranges of phase amounts, phase
+  compositions and whole-rock properties, via `isopleths=` of `plot()`, `save()`, `show()` and
+  `to_plotly()`, or `Pseudosection.contours()`.
+- `check_solvus=True` option of pseudosections, which restores coexisting compositions of one
+  solution model that MAGEMin misses.
+- `Field`, `Boundary`, `Quality`, `Style`, `Contours` and `ContourLine`.
+
+### Changed
+
+- `Pseudosection` is rebuilt: `initial_resolution`, `refine`, `refine_all`, `seed`,
+  `lloyd_iterations`, `min_distance`, `light`, `name_solvus` and `refine()` are gone; use
+  `quality` and `rebuild()`.
+- The `plot` extra now also installs NumPy, SciPy, Shapely and Plotly.
+- The documentation is built with MkDocs NG, with tabbed navigation, a usage guide in several
+  pages and API members listed alphabetically.
+
+### Removed
+
+- `PhaseDiagram`, `DiagramPoint` and `DiagramCell` (use `Pseudosection`), `MeshPoint`, the
+  `mesh` extra and `MAGEMinMeshError`.
+
 ## [0.1.4] - 2026-12-04
 
 ### Added

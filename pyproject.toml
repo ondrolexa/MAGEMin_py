@@ -1,6 +1,6 @@
 [project]
 name = "magemin"
-version = "0.1.4"
+version = "0.2.0"
 description = "Python interface to MAGEMin, a C package that performs Gibbs energy minimization for thermodynamic equilibrium calculations."
 readme = "README.md"
 license = "GPL-3.0-or-later"
@@ -26,19 +26,23 @@ Issues = "https://github.com/ondrolexa/MAGEMin_py/issues"
 Changelog = "https://github.com/ondrolexa/MAGEMin_py/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-plot = ["matplotlib>=3.8"]
-mesh = ["numpy>=1.26", "scipy>=1.11"]
+plot = ["matplotlib>=3.9", "numpy>=2", "scipy>=1.14", "shapely>=2.1", "plotly>=6"]
 
 [project.scripts]
 magemin-install = "magemin._download:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "magemin[plot,mesh]"]
+dev = ["pytest>=8", "ruff>=0.6", "magemin[plot]"]
 docs = [
-    "mkdocs>=1.6.1",
-    "mkdocs-material>=9.7.7",
+    "mkdocs-ng>=1.12.0",
+    "mkdocs-ng-material>=9.8.2",
     "mkdocstrings[python]>=1.0.6",
 ]
+
+[tool.uv]
+# mkdocs-ng provides the `mkdocs` package; keep out the original one, which only
+# mkdocstrings and mkdocs-autorefs ask for.
+override-dependencies = ["mkdocs ; sys_platform == 'never'"]
 
 [build-system]
 requires = ["uv_build>=0.11.15,<0.14.0"]

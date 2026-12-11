@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Installation
 
 ## Python package
@@ -5,6 +10,14 @@
 ```sh
 pip install magemin
 # or: uv add magemin
+```
+
+Computing equilibria needs no other Python packages. To build and draw
+[pseudosections](usage/pseudosections.md), add the `plot` extra (matplotlib, NumPy, SciPy,
+Shapely and Plotly):
+
+```sh
+pip install "magemin[plot]"
 ```
 
 ## Installing the MAGEMin library

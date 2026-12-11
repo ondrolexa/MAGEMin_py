@@ -17,6 +17,7 @@ theme:
         icon: material/brightness-4
         name: Switch to light mode
   features:
+    - navigation.tabs
     - navigation.sections
     - navigation.top
     - content.code.copy
@@ -25,12 +26,16 @@ theme:
 nav:
   - Home: index.md
   - Installation: installation.md
-  - Usage: usage.md
+  - Usage:
+      - Computing an equilibrium: usage/index.md
+      - Constraining a computation: usage/constraints.md
+      - Solvers and performance: usage/solvers.md
+      - Pseudosections: usage/pseudosections.md
+      - Isopleths: usage/isopleths.md
   - Tutorial: tutorial_pseudosection.md
   - API Reference:
       - MAGEMin / Point / multi_point_minimization: api/core.md
-      - Phase diagrams: api/diagrams.md
-      - Delaunay-mesh pseudosections: api/pseudosection.md
+      - Pseudosections: api/pseudosection.md
       - Results: api/results.md
       - Predefined bulk rocks: api/bulk_rocks.md
       - Solvus disambiguation: api/solvus.md
@@ -50,7 +55,8 @@ plugins:
             merge_init_into_class: true
             separate_signature: true
             show_signature_annotations: true
-            members_order: source
+            members_order: alphabetical
+            group_by_category: false
             docstring_section_style: table
 
 markdown_extensions:

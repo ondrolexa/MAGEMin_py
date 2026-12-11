@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>__TITLE__</title>
+<style>
+body{margin:0;display:flex;flex-direction:column;height:100vh;background:__BACKGROUND__;
+  font:14px system-ui,sans-serif;color:__INK__}
+h1{font-size:16px;margin:10px 16px}
+main{flex:1;display:flex;min-height:0}
+#plot{flex:1;min-width:0;overflow:hidden}
+aside{width:330px;overflow:auto;border-left:1px solid #ddd;padding:0 12px}
+button{margin:2px;padding:3px 9px;border:1px solid #bbb;border-radius:4px;background:white;
+  cursor:pointer;font:inherit}
+button[aria-pressed=true]{background:__HIGHLIGHT__;border-color:__INK__}
+li{padding:1px 4px}
+li.on{background:#fbe3a8}
+</style></head><body>
+<h1>__TITLE__</h1>
+<main><div id="plot">__PLOT__</div>
+<aside><p>Highlight fields containing (all selected):</p><div id="phases"></div>
+<p>Fields, darker = more phases.__NOTES__</p>
+<ol id="legend"></ol></aside></main>
+<script>
+const data = __DATA__, selected = new Set(), pinned = {phase: null};
+const plot = document.getElementById("section"), legend = document.getElementById("legend");
+// Fields with the same assemblage share a number and a legend entry.
+const entries = [...new Map(data.fields.map(f => [f.number, f])).values()];
+entries.forEach(f => {
+  const li = document.createElement("li");
+  li.textContent = f.phases.join(" ");
+  legend.appendChild(li);
+});
+function paint() {
+  const want = [...selected];
+  if (pinned.phase) want.push(pinned.phase);
+  const hit = data.fields.map(f => want.length > 0 && want.every(p => f.phases.includes(p)));
+  Plotly.restyle(plot, {fillcolor: data.fields.map((f, i) => hit[i] ? data.highlight : f.fill)},
+                 data.fields.map((_, i) => i));
+  [...legend.children].forEach((li, i) =>
+    li.classList.toggle("on", hit[data.fields.findIndex(f => f.number === entries[i].number)]));
+}
+[...new Set(data.fields.flatMap(f => f.phases))].sort().forEach(name => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.setAttribute("aria-pressed", "false");
+  b.onclick = () => {
+    selected.has(name) ? selected.delete(name) : selected.add(name);
+    b.setAttribute("aria-pressed", selected.has(name));
+    paint();
+  };
+  b.onmouseenter = () => { pinned.phase = name; paint(); };
+  b.onmouseleave = () => { pinned.phase = null; paint(); };
+  document.getElementById("phases").appendChild(b);
+});
+// The plot is drawn before the side panel exists, so fit it again afterwards.
+window.addEventListener("load", () => Plotly.Plots.resize(plot));
+</script></body></html>
